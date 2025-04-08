@@ -6,8 +6,8 @@ export type DeliveryPersonDocument = DeliveryPerson & Document;
 
 @Schema({ timestamps: true })
 export class DeliveryPerson {
-    @Prop({ type: Types.ObjectId, ref: 'User', required: true })
-    user: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  user: Types.ObjectId;
 
   @Prop({ required: true })
   vehicleType: string;

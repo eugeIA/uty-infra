@@ -16,6 +16,10 @@ import { CartsModule } from './carts/carts.module';
 import { OrdersModule } from './orders/orders.module';
 import { DeliveriesModule } from './deliveries/deliveries.module';
 import { DeliveryPersonsModule } from './delivery-persons/delivery-persons.module';
+// import { BillingModule } from './billing/billing.module';
+import { BillingsModule } from './billings/billings.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { InvoicesModule } from './invoices/invoices.module';
 
 @Module({
   imports: [
@@ -44,6 +48,9 @@ import { DeliveryPersonsModule } from './delivery-persons/delivery-persons.modul
     OrdersModule,
     DeliveriesModule,
     DeliveryPersonsModule,
+    BillingsModule,
+    NotificationsModule,
+    InvoicesModule,
     // AuthModule,
   ],
 })

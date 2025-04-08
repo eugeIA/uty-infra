@@ -8,13 +8,13 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle('uty api')
-    .setDescription('uty API description')
+    .setDescription("uty's APIS documentation")
     .setVersion('1.0')
     .addTag('uties')
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, documentFactory);
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 5000);
 }
 bootstrap();

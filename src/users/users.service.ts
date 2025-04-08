@@ -60,6 +60,8 @@ export class UsersService {
   }
 
   async findAll() {
-    return this.userModel.find().select('-password');
+    const users = await this.userModel.find()
+    console.log(users)
+    return users;
   }
 }

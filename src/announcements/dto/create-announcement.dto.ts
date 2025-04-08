@@ -5,7 +5,7 @@ import { Geo } from '../../common/geo/schemas/geo.schema';
 export class CreateAnnouncementDto {
   @IsNotEmpty()
   @IsString()
-  title: string;
+  name: string;
 
   @IsNotEmpty()
   @IsString()
@@ -19,9 +19,13 @@ export class CreateAnnouncementDto {
   @IsMongoId()
   category: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsMongoId()
   subcategory: string;
+
+  @IsNotEmpty()
+  @IsMongoId()
+  currency: string;
 
   @IsOptional()
   @IsMongoId()
@@ -38,11 +42,22 @@ export class CreateAnnouncementDto {
   @IsOptional()
   location?: Geo;
 
-  @IsNotEmpty()
   @IsNumber()
   price: number;
 
   @IsOptional()
+  rent: string;
+
+  @IsOptional()
+  condition: string;
+
+  @IsOptional()
+  weightRange: string[];
+
+  @IsOptional()
+  @IsNumber()
+  quantity: number;
+
   @IsArray()
   @IsString({ each: true })
   images?: string[];

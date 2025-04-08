@@ -1,7 +1,7 @@
 /* eslint-disable prettier/prettier */
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
-import { Geo } from 'src/common/geo/schemas/geo.schema';
+import { Geo } from '../../common/geo/schemas/geo.schema';
 
 export type UserDocument = User & Document;
 

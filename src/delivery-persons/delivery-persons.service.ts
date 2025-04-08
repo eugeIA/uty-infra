@@ -64,7 +64,7 @@ export class DeliveryPersonsService {
       (deliveryPerson.rating * deliveryPerson.totalDeliveries + rating) /
       (deliveryPerson.totalDeliveries + 1);
     
-    this.deliveryPersonModel
+    await this.deliveryPersonModel
         .findByIdAndUpdate(
         id,
         {
