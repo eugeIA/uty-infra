@@ -16,16 +16,19 @@ describe('AnnouncementsService', () => {
   describe('createAnnouncement', () => {
     it('should create a new announcement', async () => {
       const announcementData = {
-        title: 'Test Announcement',
-        content: 'Test content',
-        startDate: new Date(),
-        endDate: new Date(Date.now() + 86400000), // tomorrow
-        status: 'ACTIVE'
+        name: 'Test Announcement',
+        description: 'Test content',
+        user: '6598814ae82c4015279a788f',
+        category: '6598814ae82c4015279a788f',
+        currency: '65e1a875d8a998e93cdb9e1f',
+        images:  [
+          "https://res.cloudinary.com/disyacex9/image/upload/v1704495030/bdjfworfet5p19uu4lrz.jpg"
+        ],
       };
       const result = await service.createAnnouncement(announcementData);
       expect(result).toBeDefined();
-      expect(result.title).toBe(announcementData.title);
-      expect(result.content).toBe(announcementData.content);
+      expect(result.name).toBe(announcementData.name);
+      expect(result.description).toBe(announcementData.description);
     });
   });
 
@@ -47,32 +50,38 @@ describe('AnnouncementsService', () => {
   describe('updateAnnouncement', () => {
     it('should update an announcement', async () => {
       const announcement = await service.createAnnouncement({
-        title: 'Original Title',
-        content: 'Original content',
-        startDate: new Date(),
-        endDate: new Date(Date.now() + 86400000),
-        status: 'ACTIVE'
+        name: 'Test Announcement',
+        description: 'Test content',
+        user: '6598814ae82c4015279a788f',
+        category: '6598814ae82c4015279a788f',
+        currency: '65e1a875d8a998e93cdb9e1f',
+        images:  [
+          "https://res.cloudinary.com/disyacex9/image/upload/v1704495030/bdjfworfet5p19uu4lrz.jpg"
+        ],
       });
 
       const updateData = {
-        title: 'Updated Title',
-        content: 'Updated content'
+        name: 'Updated Title',
+        description: 'Updated content'
       };
 
       const result = await service.updateAnnouncement(announcement.id, updateData);
-      expect(result.title).toBe(updateData.title);
-      expect(result.content).toBe(updateData.content);
+      expect(result.name).toBe(updateData.name);
+      expect(result.description).toBe(updateData.description);
     });
   });
 
   describe('deleteAnnouncement', () => {
     it('should delete an announcement', async () => {
       const announcement = await service.createAnnouncement({
-        title: 'To Delete',
-        content: 'Will be deleted',
-        startDate: new Date(),
-        endDate: new Date(Date.now() + 86400000),
-        status: 'ACTIVE'
+        name: 'Test Announcement',
+        description: 'Test content',
+        user: '6598814ae82c4015279a788f',
+        category: '6598814ae82c4015279a788f',
+        currency: '65e1a875d8a998e93cdb9e1f',
+        images:  [
+          "https://res.cloudinary.com/disyacex9/image/upload/v1704495030/bdjfworfet5p19uu4lrz.jpg"
+        ],
       });
 
       const result = await service.deleteAnnouncement(announcement.id);
