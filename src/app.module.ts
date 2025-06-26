@@ -20,6 +20,7 @@ import { DeliveryPersonsModule } from './delivery-persons/delivery-persons.modul
 import { BillingsModule } from './billings/billings.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { InvoicesModule } from './invoices/invoices.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { InvoicesModule } from './invoices/invoices.module';
     BillingsModule,
     NotificationsModule,
     InvoicesModule,
+    AuthModule,
     // AuthModule,
   ],
 })

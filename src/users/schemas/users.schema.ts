@@ -41,7 +41,16 @@ export class User {
     image?: string;
 
     @Prop()
+    provider?: string;
+
+    @Prop()
     tokenFirebase?: string;
+
+    @Prop()
+    accessToken?: string;
+
+    @Prop()
+    refreshToken?: string;
 
     @Prop({ default: null })
     token?: string;

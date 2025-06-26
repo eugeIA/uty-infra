@@ -15,6 +15,12 @@ async function bootstrap() {
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, documentFactory);
 
-  await app.listen(process.env.PORT ?? 5000);
+  app.enableCors({
+    origin: '*', // ou '*' pour autoriser tous les domaines (déconseillé en production)
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    credentials: true,
+  });
+
+  await app.listen(process.env.PORT ?? 5200);
 }
 bootstrap();

@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-
 import { User, UserDocument } from './schemas/users.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -21,6 +20,40 @@ export class UsersService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private jwtService: JwtService,
   ) {}
+
+  async findOrCreateByPhone(phone: string, username: string): Promise<any> {
+    let user = await this.userModel.findOne({ verified_phone: phone });
+    if (!user) {
+      user = new this.userModel({ 
+        verified_phone: phone,
+        username: username,
+        provider: 'phone',
+      });
+      await user.save();
+    }
+    return user;
+  }
+
+  async updateRefreshToken(userId: any, refreshToken: string) {
+    await this.userModel.findByIdAndUpdate(userId, { refreshToken });
+  }
+
+  async findByRefreshToken(refreshToken: string): Promise<any | null> {
+    return this.userModel.findOne({ refreshToken });
+  }
+
+  async findByOAuth(provider: string, providerId: string) {
+    return this.userModel.findOne({ provider, providerId });
+  }
+  
+  async createOAuthUser(profile: any) {
+    const user = new this.userModel({
+      provider: profile.provider,
+      email: profile.email,
+      username: profile.name,
+    });
+    return user.save();
+  }
 
   async register(createUserDto: CreateUserDto) {
     const { email, password } = createUserDto;

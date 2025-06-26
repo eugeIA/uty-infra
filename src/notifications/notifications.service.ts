@@ -28,7 +28,7 @@ export class NotificationsService {
     return this.notifications.filter(notif => notif.userId === userId);
   }
 
-  async markAsRead(notificationId: string): Promise<NotificationDto> {
+  async markAsRead(notificationId: string): Promise<any> {
     const notification = this.notifications.find(n => n.id === notificationId);
     if (notification) {
       notification.read = true;
