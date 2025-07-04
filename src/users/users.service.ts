@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+
 import { User, UserDocument } from './schemas/users.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -21,14 +22,54 @@ export class UsersService {
     private jwtService: JwtService,
   ) {}
 
-  async findOrCreateByPhone(phone: string, username: string): Promise<any> {
-    let user = await this.userModel.findOne({ verified_phone: phone });
+  async findOne(phone: string) {
+    const user = await this.userModel.findOne({ verified_phone: phone });
     if (!user) {
-      user = new this.userModel({ 
-        verified_phone: phone,
-        username: username,
-        provider: 'phone',
-      });
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    return user;
+  }
+
+  async register(phone: string, username: string) {
+    
+    const existingUser = await this.userModel.findOne({ verified_phone: phone });
+    if (existingUser) {
+      throw new ConflictException('phone number already exists');
+    }
+
+    const user = new this.userModel({
+      verified_phone: phone,
+      username: username,
+      provider: 'phone'
+    });
+
+    const newUser = await user.save();
+
+    const payload = { phone: newUser.verified_phone, sub: newUser._id };
+    return {
+      access_token: this.jwtService.sign(payload),
+      refresh_token: this.jwtService.sign(payload, { expiresIn: '7d' }),
+    };
+  }
+
+  async login(phone: string) {
+    const user = await this.userModel.findOne({ verified_phone: phone });
+
+    if (!user) {
+      throw new UnauthorizedException('Not found user with this phone number');
+    }
+
+    const payload = { phone: user.verified_phone, sub: user._id };
+    return {
+      access_token: this.jwtService.sign(payload),
+      refresh_token: this.jwtService.sign(payload, { expiresIn: '7d' }),
+    };
+  }
+
+  async findOrCreateByPhone(phone: string): Promise<any> {
+    let user = await this.userModel.findOne({ phone });
+    if (!user) {
+      user = new this.userModel({ phone });
       await user.save();
     }
     return user;
@@ -53,43 +94,6 @@ export class UsersService {
       username: profile.name,
     });
     return user.save();
-  }
-
-  async register(createUserDto: CreateUserDto) {
-    const { email, password } = createUserDto;
-    
-    const existingUser = await this.userModel.findOne({ email });
-    if (existingUser) {
-      throw new ConflictException('Email already exists');
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new this.userModel({
-      ...createUserDto,
-      password: hashedPassword,
-    });
-
-    await user.save();
-    return { message: 'User registered successfully' };
-  }
-
-  async login(loginUserDto: LoginUserDto) {
-    const { email, password } = loginUserDto;
-    const user = await this.userModel.findOne({ email });
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const payload = { email: user.email, sub: user._id };
-    return {
-      access_token: this.jwtService.sign(payload),
-    };
   }
 
   async findAll() {

@@ -1,19 +1,21 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
-import { KeccelOtpClient } from '../shared/keccel-otp.client';
+// import { KeccelOtpClient } from '../shared/keccel-otp.client';
+import { OtpService } from 'src/otp/otp.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
-    private readonly otpClient: KeccelOtpClient,
-    // Injectez ici votre UserService si besoin
+    private readonly otpClient: OtpService,
   ) {}
 
   async sendOtp(phone: string) {
     const response = await this.otpClient.sendCode(phone);
+
+    console.log("send response:", response)
     return { 
       message: response.data,
       phone, 
@@ -22,16 +24,24 @@ export class AuthService {
   }
 
   async verifyOtp(phone: string, otp: string) {
+    const user = await this.usersService.findOne(phone)
     const response = await this.otpClient.verifyCode(phone, otp);
-    return { 
-      message: response.data,
-      phone, 
-      status: 'verified' 
-    };
+
+    console.log("veriify response:", response)
+    return user ? { 
+      access_token: this.jwtService.sign({ sub: user._id, phone: user.verified_phone }, { expiresIn: '15m' }),
+      refresh_token: this.jwtService.sign({ sub: user._id, phone: user.verified_phone }, { expiresIn: '7d' })
+    } : { 
+          message: response.data,
+          phone, 
+          status: 'verified'
+      };
   }
 
   async register(phone: string, username: string){
-   return this.usersService.register(phone, username);
+    console.log("register phone:", phone)
+    console.log("register username:", username)
+    return this.usersService.register(phone, username);
   }
 
   async login(phone: string){
@@ -39,8 +49,6 @@ export class AuthService {
   }
 
   async validateOAuthLogin(profile: any) {
-    // profile.provider, profile.providerId, profile.email, etc.
-    // Cherche l'utilisateur par providerId/provider, sinon crée-le
     let user = await this.usersService.findByOAuth(profile.provider, profile.providerId);
     if (!user) {
       user = await this.usersService.createOAuthUser(profile);

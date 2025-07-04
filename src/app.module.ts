@@ -21,10 +21,25 @@ import { BillingsModule } from './billings/billings.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { AuthModule } from './auth/auth.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { OtpModule } from './otp/otp.module';
+import { AwsModule } from './aws/aws.module';
+import { FirebaseModule } from './firebase/firebase.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): any => ([
+        {
+          name: 'default',
+          ttl: parseInt(config.get('THROTTLE_TTL') || '60', 10),
+          limit: parseInt(config.get('THROTTLE_LIMIT') || '100', 10),
+        },
+      ]),
+    }),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async (config: ConfigService) => {
@@ -53,6 +68,9 @@ import { AuthModule } from './auth/auth.module';
     NotificationsModule,
     InvoicesModule,
     AuthModule,
+    OtpModule,
+    AwsModule,
+    FirebaseModule,
     // AuthModule,
   ],
 })

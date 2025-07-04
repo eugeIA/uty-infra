@@ -8,15 +8,15 @@ import { LoginUserDto } from './dto/login-user.dto';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Post('register')
-  register(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.register(createUserDto);
-  }
+  // @Post('register')
+  // register(@Body() createUserDto: CreateUserDto) {
+  //   return this.usersService.register(createUserDto);
+  // }
 
-  @Post('login')
-  login(@Body() loginUserDto: LoginUserDto) {
-    return this.usersService.login(loginUserDto);
-  }
+  // @Post('login')
+  // login(@Body() loginUserDto: LoginUserDto) {
+  //   return this.usersService.login(loginUserDto);
+  // }
 
   @Get()
   findAll() {

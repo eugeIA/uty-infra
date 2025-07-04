@@ -4,8 +4,8 @@ import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class KeccelOtpClient {
-  private readonly token: string;
-  private readonly from: string;
+  private readonly token: any;
+  private readonly from: any;
 
   constructor(private configService: ConfigService) {
     this.token = this.configService.get<any>('OTP_TOKEN');

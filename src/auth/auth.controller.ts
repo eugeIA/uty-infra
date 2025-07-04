@@ -20,13 +20,31 @@ export class AuthController {
 
   @Post('register')
   @Throttle({ default: { limit: 10, ttl: 60 } })
-  async register(@Body() dto: { phone: string; username: string }) {
-    return this.authService.register(dto.phone, dto.username);
+  async register(@Body() dto: { phone: string; username: string }, @Res({passthrough: true}) res: any) {
+    const response = await this.authService.register(dto.phone, dto.username);
+    
+    res.cookie('access_token', response?.access_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 60 * 60 * 1000, // 60 min
+    });
+    
+    return { message: 'enregistrement réussie' };
+
   }
 
   @Post('login')
   @Throttle({ default: { limit: 10, ttl: 60 } })
-  async login(@Body() dto: { phone: string }) {
-    return this.authService.login(dto.phone);
+  async login(@Body() dto: { phone: string }, @Res({passthrough: true}) res:any) {
+    const response = await this.authService.login(dto.phone);
+    res.cookie('access_token', response?.access_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 60 * 60 * 1000, // 60 min
+    });
+    
+    return { message: 'connexion réussie' };
   }
 }
