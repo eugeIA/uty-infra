@@ -1,13 +1,12 @@
-/* eslint-disable prettier/prettier */
-import { Controller, Get, Post, Body, Param, Patch } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, UseGuards } from '@nestjs/common';
 import { DeliveryPersonsService } from './delivery-persons.service';
 import { CreateDeliveryPersonDto } from './dto/create-delivery-person.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('delivery-persons')
+@UseGuards(JwtAuthGuard) // Secure all endpoints
 export class DeliveryPersonsController {
-  constructor(
-    private readonly deliveryPersonsService: DeliveryPersonsService,
-  ) {}
+  constructor(private readonly deliveryPersonsService: DeliveryPersonsService) {}
 
   @Post()
   create(@Body() createDeliveryPersonDto: CreateDeliveryPersonDto) {
@@ -29,16 +28,11 @@ export class DeliveryPersonsController {
     return this.deliveryPersonsService.findOne(id);
   }
 
-  @Patch(':id/availability/:status')
-  updateAvailability(@Param('id') id: string, @Param('status') status: string) {
-    return this.deliveryPersonsService.updateAvailability(
-      id,
-      status === 'true',
-    );
-  }
-
-  @Patch(':id/rating/:rating')
-  updateRating(@Param('id') id: string, @Param('rating') rating: string) {
-    return this.deliveryPersonsService.updateRating(id, Number(rating));
+  @Patch(':id/availability')
+  updateAvailability(
+    @Param('id') id: string,
+    @Body('isAvailable') isAvailable: boolean,
+  ) {
+    return this.deliveryPersonsService.updateAvailability(id, isAvailable);
   }
 }

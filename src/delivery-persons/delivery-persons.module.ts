@@ -1,4 +1,3 @@
-/* eslint-disable prettier/prettier */
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { DeliveryPersonsController } from './delivery-persons.controller';
@@ -16,5 +15,6 @@ import {
   ],
   controllers: [DeliveryPersonsController],
   providers: [DeliveryPersonsService],
+  exports: [DeliveryPersonsService], // Export service to be used by other modules
 })
 export class DeliveryPersonsModule {}

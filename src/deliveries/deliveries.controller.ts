@@ -1,9 +1,10 @@
-/* eslint-disable prettier/prettier */
-import { Controller, Get, Post, Body, Param, Patch } from '@nestjs/common';
+import { Controller, Post, Body, Patch, Param, UseGuards } from '@nestjs/common';
 import { DeliveriesService } from './deliveries.service';
 import { CreateDeliveryDto } from './dto/create-delivery.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('deliveries')
+@UseGuards(JwtAuthGuard)
 export class DeliveriesController {
   constructor(private readonly deliveriesService: DeliveriesService) {}
 
@@ -12,28 +13,17 @@ export class DeliveriesController {
     return this.deliveriesService.create(createDeliveryDto);
   }
 
-  @Get()
-  findAll() {
-    return this.deliveriesService.findAll();
+  @Patch(':id/assign')
+  assign(@Param('id') id: string, @Body('personId') personId: string) {
+    // Endpoint to trigger the assignment of a delivery person
+    return this.deliveriesService.assign(id, personId);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.deliveriesService.findOne(id);
-  }
-
-  @Get('delivery-person/:id')
-  findByDeliveryPerson(@Param('id') id: string) {
-    return this.deliveriesService.findByDeliveryPerson(id);
-  }
-
-  @Patch(':id/status/:status')
-  updateStatus(@Param('id') id: string, @Param('status') status: string) {
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: string,
+  ) {
     return this.deliveriesService.updateStatus(id, status);
-  }
-
-  @Patch(':id/rating/:rating')
-  updateRating(@Param('id') id: string, @Param('rating') rating: string) {
-    return this.deliveriesService.updateRating(id, Number(rating));
   }
 }

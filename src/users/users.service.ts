@@ -8,64 +8,38 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-
 import { User, UserDocument } from './schemas/users.schema';
-import { CreateUserDto } from './dto/create-user.dto';
-import { LoginUserDto } from './dto/login-user.dto';
-import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
-    private jwtService: JwtService,
   ) {}
 
-  async findOne(phone: string) {
-    const user = await this.userModel.findOne({ verified_phone: phone });
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-    return user;
+  async findOne(phone: string): Promise<UserDocument | null> {
+    // Recherche par téléphone vérifié ou non
+    return this.userModel.findOne({ $or: [{ phone }, { verified_phone: phone }] }).exec();
   }
 
-  async register(phone: string, username: string) {
-    
+  async findById(id: string): Promise<UserDocument | null> {
+    return this.userModel.findById(id).exec();
+  }
+
+  async register(phone: string, username: string): Promise<UserDocument> {
     const existingUser = await this.userModel.findOne({ verified_phone: phone });
     if (existingUser) {
       throw new ConflictException('phone number already exists');
     }
 
-    const user = new this.userModel({
+    const newUser = new this.userModel({
       verified_phone: phone,
       username: username,
       provider: 'phone'
     });
 
-    const newUser = await user.save();
-
-    const payload = { phone: newUser.verified_phone, sub: newUser._id };
-    return {
-      access_token: this.jwtService.sign(payload),
-      refresh_token: this.jwtService.sign(payload, { expiresIn: '7d' }),
-    };
+    return newUser.save();
   }
-
-  async login(phone: string) {
-    const user = await this.userModel.findOne({ verified_phone: phone });
-
-    if (!user) {
-      throw new UnauthorizedException('Not found user with this phone number');
-    }
-
-    const payload = { phone: user.verified_phone, sub: user._id };
-    return {
-      access_token: this.jwtService.sign(payload),
-      refresh_token: this.jwtService.sign(payload, { expiresIn: '7d' }),
-    };
-  }
-
+  
   async findOrCreateByPhone(phone: string): Promise<any> {
     let user = await this.userModel.findOne({ phone });
     if (!user) {
@@ -75,23 +49,26 @@ export class UsersService {
     return user;
   }
 
-  async updateRefreshToken(userId: any, refreshToken: string) {
+  async updateRefreshToken(userId: string, refreshToken: string | null) {
     await this.userModel.findByIdAndUpdate(userId, { refreshToken });
   }
 
-  async findByRefreshToken(refreshToken: string): Promise<any | null> {
-    return this.userModel.findOne({ refreshToken });
-  }
-
-  async findByOAuth(provider: string, providerId: string) {
-    return this.userModel.findOne({ provider, providerId });
+  async findByOAuth(provider: string, providerId: string): Promise<UserDocument | null> {
+    // Cette approche est plus générique et évite les erreurs de frappe
+    const query = {
+      provider,
+      googleId: providerId,
+    };
+    return this.userModel.findOne(query).exec();
   }
   
-  async createOAuthUser(profile: any) {
+  async createOAuthUser(profile: { provider: string; googleId?: string; email: string; name: string; image?: string }): Promise<UserDocument> {
     const user = new this.userModel({
       provider: profile.provider,
+      googleId: profile.googleId,
       email: profile.email,
       username: profile.name,
+      image: profile.image,
     });
     return user.save();
   }

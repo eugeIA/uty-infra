@@ -1,11 +1,7 @@
-/* eslint-disable prettier/prettier */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import {
-  DeliveryPerson,
-  DeliveryPersonDocument,
-} from './schemas/delivery-person.schema';
+import { DeliveryPerson, DeliveryPersonDocument } from './schemas/delivery-person.schema';
 import { CreateDeliveryPersonDto } from './dto/create-delivery-person.dto';
 
 @Injectable()
@@ -15,66 +11,49 @@ export class DeliveryPersonsService {
     private deliveryPersonModel: Model<DeliveryPersonDocument>,
   ) {}
 
-  async create(
-    createDeliveryPersonDto: CreateDeliveryPersonDto,
-  ): Promise<DeliveryPerson> {
-    const deliveryPerson = new this.deliveryPersonModel(
-      createDeliveryPersonDto,
-    );
+  async create(createDto: CreateDeliveryPersonDto): Promise<DeliveryPerson> {
+    const deliveryPerson = new this.deliveryPersonModel(createDto);
     return deliveryPerson.save();
   }
 
   async findAll(): Promise<DeliveryPerson[]> {
-    return this.deliveryPersonModel.find().exec();
+    return this.deliveryPersonModel.find().populate('userId', 'username image').exec();
   }
 
   async findAvailable(): Promise<DeliveryPerson[]> {
     return this.deliveryPersonModel.find({ isAvailable: true }).exec();
   }
 
-  async findOne(id: string): Promise<any> {
-    const deliveryPerson = await this.deliveryPersonModel.findById(id).exec();
-    if (!deliveryPerson) {
-      throw new NotFoundException(`Delivery person ${id} not found`);
+  async findOne(id: string): Promise<DeliveryPerson> {
+    const person = await this.deliveryPersonModel.findById(id).exec();
+    if (!person) {
+      throw new NotFoundException(`Delivery person with ID ${id} not found`);
     }
-    return deliveryPerson;
+    return person;
   }
 
-  async updateAvailability(
-    id: string,
-    isAvailable: boolean,
-  ): Promise<DeliveryPerson> {
-    const deliveryPerson = await this.deliveryPersonModel
-      .findByIdAndUpdate(id, { isAvailable }, { new: true })
-      .exec();
-
-    if (!deliveryPerson) {
-      throw new NotFoundException(`Delivery person ${id} not found`);
-    }
-    return deliveryPerson;
+  async updateAvailability(id: string, isAvailable: boolean): Promise<any> {
+    return this.deliveryPersonModel.findByIdAndUpdate(id, { isAvailable }, { new: true }).exec();
   }
 
-  async updateRating(id: string, rating: number): Promise<any> {
-    const deliveryPerson = await this.deliveryPersonModel.findById(id).exec();
-    if (!deliveryPerson) {
-      throw new NotFoundException(`Delivery person ${id} not found`);
+  async updateRating(id: string, newRatingScore: number): Promise<void> {
+    const person = await this.findOne(id);
+
+    const totalRating = person.rating * person.totalDeliveries;
+    const newTotalDeliveries = person.totalDeliveries + 1;
+    const newAverageRating = (totalRating + newRatingScore) / newTotalDeliveries;
+
+    await this.deliveryPersonModel.findByIdAndUpdate(id, {
+      rating: newAverageRating,
+      totalDeliveries: newTotalDeliveries,
+    });
+  }
+
+  async findOneByUserId(userId: string): Promise<DeliveryPersonDocument> {
+    const person = await this.deliveryPersonModel.findOne({ userId }).exec();
+    if (!person) {
+      throw new NotFoundException(`Delivery person for user ID ${userId} not found`);
     }
-
-    const newRating =
-      (deliveryPerson.rating * deliveryPerson.totalDeliveries + rating) /
-      (deliveryPerson.totalDeliveries + 1);
-    
-    await this.deliveryPersonModel
-        .findByIdAndUpdate(
-        id,
-        {
-            rating: newRating,
-            totalDeliveries: deliveryPerson.totalDeliveries + 1,
-        },
-        { new: true },
-        )
-        .exec();
-
-    // return delivery_person
+    return person;
   }
 }

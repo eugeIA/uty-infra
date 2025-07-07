@@ -1,31 +1,11 @@
-/* eslint-disable prettier/prettier */
-import {
-  IsNotEmpty,
-  IsMongoId,
-  IsString,
-  IsOptional,
-  IsObject,
-} from 'class-validator';
-import { Geo } from '../../common/geo/schemas/geo.schema';
+import { IsString, IsNotEmpty } from 'class-validator';
 
 export class CreateDeliveryDto {
+  @IsString()
   @IsNotEmpty()
-  @IsMongoId()
   orderId: string;
 
-  @IsNotEmpty()
-  @IsMongoId()
-  deliveryPersonId: string;
-
-  @IsNotEmpty()
-  @IsObject()
-  pickupLocation: Geo;
-
-  @IsNotEmpty()
-  @IsObject()
-  deliveryLocation: Geo;
-
-  @IsOptional()
   @IsString()
-  notes?: string;
+  @IsNotEmpty()
+  userId: string;
 }

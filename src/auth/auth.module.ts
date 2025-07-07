@@ -3,11 +3,11 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 // import { UsersService } from 'src/users/users.service';
 import { JwtModule } from '@nestjs/jwt';
+import { RefreshJwtStrategy } from './strategies/jwt-refresh.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
-import { KeccelOtpClient } from '../shared/keccel-otp.client';
 import { UsersModule } from '../users/users.module';
 import { PassportModule } from '@nestjs/passport';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { OtpModule } from '../otp/otp.module';
 
 @Module({
@@ -15,15 +15,20 @@ import { OtpModule } from '../otp/otp.module';
     UsersModule,
     PassportModule,
     OtpModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'your_jwt_secret',
-      signOptions: { expiresIn: '1d' },
+    ConfigModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_ACCESS_SECRET'), // Clé pour les access tokens
+      }),
+      inject: [ConfigService],
     }),
   ],
   controllers: [AuthController],
   providers: [
     AuthService,
-    JwtStrategy
+    JwtStrategy,
+    RefreshJwtStrategy,
   ],
   exports: [AuthService],
 })

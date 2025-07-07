@@ -7,12 +7,17 @@ import {
   Announcement,
   AnnouncementSchema,
 } from './schemas/announcement.schema';
+import { CacheModule } from '@nestjs/cache-manager'; // Corrected import
+import { AuthModule } from '../auth/auth.module';
+
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Announcement.name, schema: AnnouncementSchema },
     ]),
+    CacheModule.register(),
+    AuthModule,
   ],
   controllers: [AnnouncementsController],
   providers: [AnnouncementsService],

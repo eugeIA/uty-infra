@@ -49,8 +49,8 @@ export class User {
     @Prop()
     accessToken?: string;
 
-    @Prop()
-    refreshToken?: string;
+    @Prop({ type: String, required: false, select: false })
+    refreshToken?: string | null;
 
     @Prop({ default: null })
     token?: string;

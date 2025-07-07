@@ -1,8 +1,10 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 // import { KeccelOtpClient } from '../shared/keccel-otp.client';
 import { OtpService } from 'src/otp/otp.service';
+import * as bcrypt from 'bcrypt';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Injectable()
 export class AuthService {
@@ -12,10 +14,33 @@ export class AuthService {
     private readonly otpClient: OtpService,
   ) {}
 
+  private async _generateTokens(user: any) {
+    const payload = { sub: user._id, phone: user.verified_phone || user.phone };
+    const [access_token, refresh_token] = await Promise.all([
+      this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_ACCESS_SECRET || 'your_access_secret',
+        expiresIn: '15m',
+      }),
+      this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_REFRESH_SECRET || 'your_refresh_secret',
+        expiresIn: '7d',
+      }),
+    ]);
+
+    // Hacher le jeton de rafraîchissement avant de le stocker
+    const salt = await bcrypt.genSalt();
+    const hashedRefreshToken = await bcrypt.hash(refresh_token, salt);
+    await this.usersService.updateRefreshToken(user._id.toString(), hashedRefreshToken);
+
+    return {
+      access_token,
+      refresh_token,
+    };
+  }
+
   async sendOtp(phone: string) {
     const response = await this.otpClient.sendCode(phone);
 
-    console.log("send response:", response)
     return { 
       message: response.data,
       phone, 
@@ -24,55 +49,56 @@ export class AuthService {
   }
 
   async verifyOtp(phone: string, otp: string) {
-    const user = await this.usersService.findOne(phone)
     const response = await this.otpClient.verifyCode(phone, otp);
 
-    console.log("veriify response:", response)
-    return user ? { 
-      access_token: this.jwtService.sign({ sub: user._id, phone: user.verified_phone }, { expiresIn: '15m' }),
-      refresh_token: this.jwtService.sign({ sub: user._id, phone: user.verified_phone }, { expiresIn: '7d' })
-    } : { 
-          message: response.data,
-          phone, 
-          status: 'verified'
-      };
+    if (response?.data?.status !== 'approved') { // Ceci dépend de l'implémentation de otpClient
+      throw new UnauthorizedException('Code OTP invalide.');
+    }
+
+    const user = await this.usersService.findOne(phone);
+    if (user) {
+      const tokens = await this._generateTokens(user);
+      return { tokens: tokens, status: 'verified_and_logged_in' };
+    }
+
+    return { 
+      message: 'OTP vérifié. Veuillez compléter l\'inscription.',
+      phone, 
+      status: 'verified_not_registered'
+    };
   }
 
   async register(phone: string, username: string){
-    console.log("register phone:", phone)
-    console.log("register username:", username)
-    return this.usersService.register(phone, username);
+    const user = await this.usersService.register(phone, username);
+    return this._generateTokens(user);
   }
 
   async login(phone: string){
-    return this.usersService.login(phone);
+    const user = await this.usersService.findOne(phone);
+    if (!user) {
+      throw new NotFoundException(`Utilisateur avec le téléphone ${phone} non trouvé.`);
+    }
+    return this._generateTokens(user);
   }
 
-  async validateOAuthLogin(profile: any) {
-    let user = await this.usersService.findByOAuth(profile.provider, profile.providerId);
+  async validateOAuthUser(profile: { provider: any; email: any; image: any; name: string, googleId: any }): Promise<UserDocument> {
+    let user = await this.usersService.findByOAuth(profile.provider, profile.googleId);
     if (!user) {
       user = await this.usersService.createOAuthUser(profile);
     }
-  
-    const access_token = this.jwtService.sign({ sub: user._id, email: user.email }, { expiresIn: '15m' });
-    const refresh_token = this.jwtService.sign({ sub: user._id, email: user.email }, { expiresIn: '7d' });
-    await this.usersService.updateRefreshToken(user._id, refresh_token);
-  
-    return { access_token, refresh_token, user };
+    return user;
   }
-  
-  async refreshTokens(refresh_token: string) {
-    const user = await this.usersService.findByRefreshToken(refresh_token);
-    if (!user) throw new UnauthorizedException('Refresh token invalide');
-  
-    // Optionnel : vérifier la validité du JWT refresh_token (signature, expiration)
-    const payload = this.jwtService.verify(refresh_token);
-  
-    const new_access_token = this.jwtService.sign({ sub: user._id, phone: user.phone }, { expiresIn: '15m' });
-    const new_refresh_token = this.jwtService.sign({ sub: user._id, phone: user.phone }, { expiresIn: '7d' });
-  
-    await this.usersService.updateRefreshToken(user._id, new_refresh_token);
-  
-    return { access_token: new_access_token, refresh_token: new_refresh_token };
+
+  async loginOAuth(user: UserDocument) {
+    return this._generateTokens(user);
+  }
+
+  async refreshTokens(user: UserDocument) {
+    // L'utilisateur et le jeton ont déjà été validés par le RefreshJwtGuard.
+    return this._generateTokens(user);
+  }
+
+  async logout(userId: string) {
+    return this.usersService.updateRefreshToken(userId, null);
   }
 }
