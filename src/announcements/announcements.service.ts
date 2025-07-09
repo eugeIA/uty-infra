@@ -83,12 +83,50 @@ export class AnnouncementsService {
 
   async create(
     createAnnouncementDto: CreateAnnouncementDto,
+    files?: Array<Express.Multer.File>,
   ): Promise<Announcement> {
-    const createdAnnouncement = new this.announcementModel(createAnnouncementDto);
-    const saved = await createdAnnouncement.save();
-    const populatedAnnouncement = await saved.populate(['user', 'category', 'subcategory', 'brand', 'type', 'shop']);
-    await this._updateCachedListOnCreate(populatedAnnouncement);
-    return populatedAnnouncement;
+    const imageUrls: string[] = [];
+    if (files && files.length > 0) {
+      // Uploader les images sur S3 en parallèle pour de meilleures performances
+      const uploadPromises = files.map((file) =>
+        this.s3Service.uploadFile(file),
+      );
+      const uploadResults = await Promise.all(uploadPromises);
+      imageUrls.push(...uploadResults.map((result) => result.url));
+    }
+
+    try {
+      const announcementData = {
+        ...createAnnouncementDto,
+        images: imageUrls, // Remplacer/définir les images avec celles qui ont été uploadées
+      };
+
+      const createdAnnouncement = new this.announcementModel(announcementData);
+      const saved = await createdAnnouncement.save();
+      const populatedAnnouncement = await saved.populate(['user', 'category', 'subcategory', 'brand', 'type', 'shop']);
+      await this._updateCachedListOnCreate(populatedAnnouncement);
+      return populatedAnnouncement;
+    } catch (error) {
+      // En cas d'échec de la sauvegarde en BDD, on supprime les images déjà uploadées
+      if (imageUrls.length > 0) {
+        console.error('Announcement creation failed, rolling back S3 uploads...');
+        const deletePromises = imageUrls.map((imageUrl) => {
+          try {
+            const url = new URL(imageUrl);
+            const key = url.pathname.substring(1);
+            return this.s3Service.deleteFile(key);
+          } catch (e) {
+            console.error(`Failed to parse S3 URL for deletion: ${imageUrl}`, e);
+            return Promise.resolve(); // Ne pas bloquer le rollback
+          }
+        });
+        await Promise.all(deletePromises).catch(e => 
+          console.error('An error occurred during S3 rollback, some images may not have been deleted.', e)
+        );
+      }
+      // Propager l'erreur originale pour que le client soit notifié de l'échec
+      throw error;
+    }
   }
 
   async findAll(): Promise<Announcement[]> {

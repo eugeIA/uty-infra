@@ -1,13 +1,14 @@
 import { Controller, Post, Body, UseGuards, Res, Get, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Throttle } from '@nestjs/throttler';
-import { Response, CookieOptions } from 'express';
+import { Request, Response, CookieOptions } from 'express';
 import { RefreshJwtGuard } from './guards/jwt-refresh.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { GetUser } from './decorators/get-user.decorator';
 import { UserDocument } from 'src/users/schemas/users.schema';
 import { AuthGuard } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
+import { URL } from 'url';
 
 @Controller('auth')
 export class AuthController {
@@ -72,7 +73,7 @@ export class AuthController {
   ) {
     const tokens = await this.authService.register(dto.phone, dto.username);
     this.setAuthCookies(res, tokens);
-    return { message: 'enregistrement réussie' };
+    return tokens;
   }
 
   @Post('login')
@@ -83,18 +84,19 @@ export class AuthController {
   ) {
     const tokens = await this.authService.login(dto.phone);
     this.setAuthCookies(res, tokens);
-    return { message: 'connexion réussie' };
+    return tokens;
   }
 
   @Get('google')
   @UseGuards(AuthGuard('google'))
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   async googleAuth(@Req() _req) {
+    console.log("start login by google")
     // Cette fonction initie le processus OAuth2 de Google.
     // Passport se charge de la redirection.
   }
 
-  @Get('google/redirect')
+  @Get('google/callback')
   @UseGuards(AuthGuard('google'))
   async googleAuthRedirect(
     @GetUser() user: UserDocument,
@@ -102,9 +104,15 @@ export class AuthController {
   ) {
     const tokens = await this.authService.loginOAuth(user);
     this.setAuthCookies(res, tokens);
-    // Vous devriez configurer cette URL de redirection dans vos variables d'environnement
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
-    res.redirect("/");
+
+    // Pour le web, les cookies suffisent.
+    // Pour le mobile, on passe les tokens en query params pour que l'app puisse les récupérer.
+    const frontendUrl = this.configService.get<string>('GOOGLE_REDIRECT_URI');
+    const redirectUrl = new URL(frontendUrl || 'http://localhost:3000/login'); // Fallback to a default URL if not configured
+    redirectUrl.searchParams.set('access_token', tokens.access_token);
+    redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+
+    res.redirect(redirectUrl.toString());
   }
 
   @Post('refresh')
@@ -112,7 +120,7 @@ export class AuthController {
   async refresh(@GetUser() user: UserDocument, @Res({ passthrough: true }) res: Response) {
     const tokens = await this.authService.refreshTokens(user);
     this.setAuthCookies(res, tokens);
-    return { message: 'Tokens rafraîchis' };
+    return tokens;
   }
 
   @Post('logout')

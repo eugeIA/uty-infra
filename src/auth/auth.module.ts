@@ -6,6 +6,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { RefreshJwtStrategy } from './strategies/jwt-refresh.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
+import { GoogleStrategy } from './strategies/google.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { OtpModule } from '../otp/otp.module';
@@ -13,7 +14,10 @@ import { OtpModule } from '../otp/otp.module';
 @Module({
   imports: [
     UsersModule,
-    PassportModule,
+    PassportModule.register({ 
+      defaultStrategy: 'jwt', // Stratégie par défaut pour la plupart des routes
+      session: false // Désactive les sessions si vous utilisez uniquement JWT
+    }),
     OtpModule,
     ConfigModule,
     JwtModule.registerAsync({
@@ -29,6 +33,7 @@ import { OtpModule } from '../otp/otp.module';
     AuthService,
     JwtStrategy,
     RefreshJwtStrategy,
+    GoogleStrategy,
   ],
   exports: [AuthService],
 })

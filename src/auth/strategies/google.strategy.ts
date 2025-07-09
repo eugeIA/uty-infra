@@ -24,6 +24,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     _refreshToken: string,
     profile: Profile,
   ): Promise<UserDocument> {
+    console.log("on validating google strategy")
     return this.authService.validateOAuthUser({
       provider: 'google',
       googleId: profile.id,

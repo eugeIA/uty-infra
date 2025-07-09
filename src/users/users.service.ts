@@ -55,11 +55,8 @@ export class UsersService {
 
   async findByOAuth(provider: string, providerId: string): Promise<UserDocument | null> {
     // Cette approche est plus générique et évite les erreurs de frappe
-    const query = {
-      provider,
-      googleId: providerId,
-    };
-    return this.userModel.findOne(query).exec();
+    const user = await this.userModel.findOne({googleId: providerId});
+    return user;
   }
   
   async createOAuthUser(profile: { provider: string; googleId?: string; email: string; name: string; image?: string }): Promise<UserDocument> {
