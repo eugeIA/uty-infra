@@ -25,10 +25,15 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { OtpModule } from './otp/otp.module';
 import { AwsModule } from './aws/aws.module';
 import { FirebaseModule } from './firebase/firebase.module';
-import {CacheModule} from './cache/cache.module'
+import {CacheModule} from './cache/cache.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
+    EventEmitterModule.forRoot({
+      wildcard: true, // Permet d'utiliser des jokers comme '**' pour les écouteurs d'événements
+    }),
     ConfigModule.forRoot(),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
@@ -73,7 +78,7 @@ import {CacheModule} from './cache/cache.module'
     OtpModule,
     AwsModule,
     FirebaseModule,
-    // AuthModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

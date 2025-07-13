@@ -17,11 +17,11 @@ export class OtpService {
   }
   
   async verifyCode(phone: string, otp: string) {
-        return axios.post('https://api.keccel.com/otp/validate.asp', {
-        token: this.config.token,
-        from: this.config.from,
-          to: phone,
-          otp: otp,
-        });
-      }
+    return axios.post('https://api.keccel.com/otp/validate.asp', {
+      token: this.config.token,
+      from: this.config.from,
+      to: phone,
+      otp: otp,
+    });
+  }
 }

@@ -1,36 +1,40 @@
-import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
 
 @Injectable()
-export class FirebaseService implements OnModuleInit {
+export class FirebaseService {
   private readonly logger = new Logger(FirebaseService.name);
-  private _firestore: admin.firestore.Firestore;
+  readonly firestore: admin.firestore.Firestore;
+  readonly messaging: admin.messaging.Messaging;
 
-  constructor(private configService: ConfigService) {}
-
-  onModuleInit() {
+  constructor(private configService: ConfigService) {
     const serviceAccountBase64 = this.configService.get<string>(
       'FIREBASE_SERVICE_ACCOUNT_BASE64',
     );
 
     if (!serviceAccountBase64) {
-      this.logger.error('FIREBASE_SERVICE_ACCOUNT_BASE64 env variable not found.');
-      return;
+      const errorMessage =
+        "La variable d'environnement FIREBASE_SERVICE_ACCOUNT_BASE64 est introuvable. L'initialisation de Firebase a échoué.";
+      this.logger.error(errorMessage);
+      throw new Error(errorMessage);
     }
 
-    const serviceAccountString = Buffer.from(serviceAccountBase64, 'base64').toString('utf-8');
-    const serviceAccount = JSON.parse(serviceAccountString);
+    // Empêcher la réinitialisation si l'application est déjà initialisée (utile pour les tests ou les rechargements à chaud)
+    if (!admin.apps.length) {
+      const serviceAccountString = Buffer.from(
+        serviceAccountBase64,
+        'base64',
+      ).toString('utf-8');
+      const serviceAccount = JSON.parse(serviceAccountString);
 
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-    });
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+      });
+      this.logger.log('Firebase Admin a été initialisé.');
+    }
 
-    this._firestore = admin.firestore();
-    this.logger.log('Firebase Admin Initialized.');
-  }
-
-  get firestore(): admin.firestore.Firestore {
-    return this._firestore;
+    this.firestore = admin.firestore();
+    this.messaging = admin.messaging();
   }
 }

@@ -9,6 +9,7 @@ import {
 } from './schemas/announcement.schema';
 import { CacheModule } from '@nestjs/cache-manager'; // Corrected import
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 
 @Module({
@@ -18,8 +19,10 @@ import { AuthModule } from '../auth/auth.module';
     ]),
     CacheModule.register(),
     AuthModule,
+    NotificationsModule,
   ],
   controllers: [AnnouncementsController],
   providers: [AnnouncementsService],
+  exports: [AnnouncementsService],
 })
 export class AnnouncementsModule {}

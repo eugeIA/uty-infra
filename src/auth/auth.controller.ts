@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Res, Get, Req } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Res, Get, Req, Patch } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response, CookieOptions } from 'express';
@@ -87,13 +87,22 @@ export class AuthController {
     return tokens;
   }
 
+  @Patch('fcm-token')
+  @UseGuards(JwtAuthGuard)
+  updateFcmToken(
+    @GetUser() user: any,
+    @Body('fcmToken') fcmToken: string,
+  ) {
+    return this.authService.updateFcmToken(user._id.toString(), fcmToken);
+  }
+
   @Get('google')
   @UseGuards(AuthGuard('google'))
   // eslint-disable-next-line @typescript-eslint/no-empty-function
-  async googleAuth(@Req() _req) {
-    console.log("start login by google")
-    // Cette fonction initie le processus OAuth2 de Google.
-    // Passport se charge de la redirection.
+  async googleAuth(@Req() _req: Request) {
+    // Cette fonction initie le processus OAuth2 de Google. Passport se charge de la redirection.
+    // Le client (web ou mobile) doit ajouter un paramètre de requête `state`
+    // à cette requête, par ex., /auth/google?state=web ou /auth/google?state=mobile
   }
 
   @Get('google/callback')
@@ -101,18 +110,25 @@ export class AuthController {
   async googleAuthRedirect(
     @GetUser() user: UserDocument,
     @Res({ passthrough: true }) res: Response,
+    @Req() req: Request,
   ) {
     const tokens = await this.authService.loginOAuth(user);
     this.setAuthCookies(res, tokens);
 
-    // Pour le web, les cookies suffisent.
-    // Pour le mobile, on passe les tokens en query params pour que l'app puisse les récupérer.
-    const frontendUrl = this.configService.get<string>('GOOGLE_REDIRECT_URI');
-    const redirectUrl = new URL(frontendUrl || 'http://localhost:3000/login'); // Fallback to a default URL if not configured
-    redirectUrl.searchParams.set('access_token', tokens.access_token);
-    redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+    const state = req.query.state as string;
 
-    res.redirect(redirectUrl.toString());
+    if (state === 'mobile') {
+      // Pour une application mobile, on redirige vers un "deep link" avec les jetons.
+      const mobileRedirectUrl = this.configService.get<string>('MOBILE_APP_DEEP_LINK');
+      const redirectUrl = new URL(mobileRedirectUrl || "");
+      redirectUrl.searchParams.set('access_token', tokens.access_token);
+      redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+      return res.redirect(redirectUrl.toString());
+    }
+
+    // Pour une application web, on redirige vers une page de succès. Les jetons sont dans les cookies.
+    const webRedirectUrl = this.configService.get<string>('WEB_APP_REDIRECT_URI');
+    return res.redirect(webRedirectUrl || '/');
   }
 
   @Post('refresh')

@@ -5,6 +5,7 @@ import { UsersService } from '../users/users.service';
 import { OtpService } from 'src/otp/otp.service';
 import * as bcrypt from 'bcrypt';
 import { UserDocument } from 'src/users/schemas/users.schema';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class AuthService {
@@ -12,6 +13,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
     private readonly otpClient: OtpService,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   private async _generateTokens(user: any) {
@@ -39,19 +41,28 @@ export class AuthService {
   }
 
   async sendOtp(phone: string) {
-    const response = await this.otpClient.sendCode(phone);
+    let formattedPhone = phone;
 
+    if (phone.startsWith('0')) {
+      formattedPhone = '243' + phone.slice(1);
+    } else if (!phone.startsWith('243')) {
+      formattedPhone = '243' + phone;
+    }
+
+    const response = await this.otpClient.sendCode(formattedPhone);
+
+    console.log("otp response:", response.data)
     return { 
-      message: response.data,
+      message: response.data.description,
       phone, 
-      status: 'sent' 
+      status: response.data.status 
     };
   }
 
   async verifyOtp(phone: string, otp: string) {
     const response = await this.otpClient.verifyCode(phone, otp);
 
-    if (response?.data?.status !== 'approved') { // Ceci dépend de l'implémentation de otpClient
+    if (response?.data?.statusOTP !== 'INVALID') { // Ceci dépend de l'implémentation de otpClient
       throw new UnauthorizedException('Code OTP invalide.');
     }
 
@@ -61,10 +72,11 @@ export class AuthService {
       return { tokens: tokens, status: 'verified_and_logged_in' };
     }
 
+    console.log("verify otp response:", response.data)
+
     return { 
-      message: 'OTP vérifié. Veuillez compléter l\'inscription.',
       phone, 
-      status: 'verified_not_registered'
+      status: response.data.statusOTP
     };
   }
 
@@ -78,6 +90,11 @@ export class AuthService {
     if (!user) {
       throw new NotFoundException(`Utilisateur avec le téléphone ${phone} non trouvé.`);
     }
+    this.eventEmitter.emit('auth.login', {
+      userId: user._id.toString(),
+      method: 'phone',
+      timestamp: new Date(),
+    });
     return this._generateTokens(user);
   }
 
@@ -89,7 +106,12 @@ export class AuthService {
     return user;
   }
 
-  async loginOAuth(user: UserDocument) {
+  async loginOAuth(user: any) {
+    this.eventEmitter.emit('auth.login', {
+      userId: user._id.toString(),
+      method: 'google',
+      timestamp: new Date(),
+    });
     return this._generateTokens(user);
   }
 
@@ -99,6 +121,14 @@ export class AuthService {
   }
 
   async logout(userId: string) {
+    this.eventEmitter.emit('auth.logout', {
+      userId: userId,
+      timestamp: new Date(),
+    });
     return this.usersService.updateRefreshToken(userId, null);
+  }
+
+  async updateFcmToken(userId: string, fcmToken: string) {
+    return this.usersService.updateFcmToken(userId, fcmToken);
   }
 }

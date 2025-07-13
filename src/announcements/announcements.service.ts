@@ -10,6 +10,8 @@ import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
 import { Cache } from 'cache-manager';
 import { S3Service } from '../aws/s3.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { EventEmitter2 } from '@nestjs/event-emitter'; // Corrected import
 
 @Injectable()
 export class AnnouncementsService {
@@ -17,6 +19,8 @@ export class AnnouncementsService {
     @InjectModel(Announcement.name)
     private announcementModel: Model<AnnouncementDocument>,
     private readonly s3Service: S3Service,
+    private readonly notificationsService: NotificationsService,
+    private eventEmitter: EventEmitter2,
     @Inject('CACHE_MANAGER') private cacheManager: Cache,
   ) {}
 
@@ -84,7 +88,7 @@ export class AnnouncementsService {
   async create(
     createAnnouncementDto: CreateAnnouncementDto,
     files?: Array<Express.Multer.File>,
-  ): Promise<Announcement> {
+  ): Promise<any> {
     const imageUrls: string[] = [];
     if (files && files.length > 0) {
       // Uploader les images sur S3 en parallèle pour de meilleures performances
@@ -102,9 +106,25 @@ export class AnnouncementsService {
       };
 
       const createdAnnouncement = new this.announcementModel(announcementData);
-      const saved = await createdAnnouncement.save();
+      const saved: any = await createdAnnouncement.save();
       const populatedAnnouncement = await saved.populate(['user', 'category', 'subcategory', 'brand', 'type', 'shop']);
       await this._updateCachedListOnCreate(populatedAnnouncement);
+
+      // Envoyer une notification à l'utilisateur qui a créé l'annonce
+      if (populatedAnnouncement.user) {
+        const userId = populatedAnnouncement.user._id.toString();
+        this.notificationsService.sendPushNotification(
+          userId,
+          'Annonce créée !',
+          `Votre annonce "${populatedAnnouncement.name}" a été créée avec succès.`,
+        );
+      }
+
+      this.eventEmitter.emit('announcement.created', {
+        announcementId: saved._id.toString(),
+        userId: populatedAnnouncement.user._id.toString(),
+        name: populatedAnnouncement.name,
+      });
       return populatedAnnouncement;
     } catch (error) {
       // En cas d'échec de la sauvegarde en BDD, on supprime les images déjà uploadées
@@ -194,7 +214,7 @@ export class AnnouncementsService {
   async update(
     id: string,
     updateAnnouncementDto: UpdateAnnouncementDto,
-  ): Promise<Announcement> {
+    files?: Array<Express.Multer.File>): Promise<Announcement> {
     // 1. Récupérer l'annonce existante pour obtenir l'ancienne liste d'images
     const existingAnnouncement = await this.announcementModel.findById(id).lean();
     if (!existingAnnouncement) {
@@ -225,11 +245,28 @@ export class AnnouncementsService {
       await Promise.all(deletePromises);
     }
 
-    // 4. Mettre à jour l'annonce dans la base de données
-    const updatedAnnouncement = await this.announcementModel
-      .findByIdAndUpdate(id, updateAnnouncementDto, { new: true })
-      .populate('user')
-      .populate('category')
+     // 4. Gérer le téléchargement des nouvelles images
+     const imageUrls: string[] = updateAnnouncementDto.images || []; // Conserver les images existantes
+     if (files && files.length > 0) {
+       const uploadPromises = files.map((file) =>
+         this.s3Service.uploadFile(file),
+       );
+       const uploadResults = await Promise.all(uploadPromises);
+       imageUrls.push(...uploadResults.map((result) => result.url));
+     }
+
+    const announcementData = {
+      ...updateAnnouncementDto,
+      images: imageUrls,
+    };
+
+    try {
+      // 5. Mettre à jour l'annonce dans la base de données
+      const updatedAnnouncement = await this.announcementModel
+        .findByIdAndUpdate(id, announcementData, { new: true }) // Utiliser announcementData
+        .populate('user')
+        .populate('category')
+
       .populate('subcategory')
       .populate('brand')
       .populate('type')
@@ -241,14 +278,32 @@ export class AnnouncementsService {
       throw new NotFoundException(`Announcement with ID ${id} not found`);
     }
 
-    // 5. Mettre à jour le cache
-    await this._updateCachedListOnUpdate(updatedAnnouncement);
-    await this.cacheManager.set(
-      `${this.ANNOUNCEMENT_KEY_PREFIX}${id}`,
-      updatedAnnouncement,
-    );
-    return updatedAnnouncement;
-  }
+     // 6. Mettre à jour le cache
+     await this._updateCachedListOnUpdate(updatedAnnouncement);
+     await this.cacheManager.set(
+       `${this.ANNOUNCEMENT_KEY_PREFIX}${id}`,
+       updatedAnnouncement,
+     );
+     return updatedAnnouncement;
+   } catch (error) {
+     // Rollback si la mise à jour échoue après l'upload
+     if (files && files.length > 0) {
+       console.error('Announcement update failed, rolling back S3 uploads...');
+       const deletePromises = imageUrls.map((imageUrl) => {
+         try {
+           const url = new URL(imageUrl);
+           const key = url.pathname.substring(1);
+           return this.s3Service.deleteFile(key);
+         } catch (e) {
+           console.error(`Failed to parse S3 URL for deletion: ${imageUrl}`, e);
+           return Promise.resolve();
+         }
+       });
+       await Promise.all(deletePromises).catch(e => console.error('Error during S3 rollback:', e));
+     }
+     throw error;
+   }
+ }
 
   async remove(id: string): Promise<Announcement> {
     const deletedAnnouncement = await this.announcementModel
