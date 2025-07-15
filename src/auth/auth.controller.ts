@@ -128,7 +128,12 @@ export class AuthController {
 
     // Pour une application web, on redirige vers une page de succès. Les jetons sont dans les cookies.
     const webRedirectUrl = this.configService.get<string>('WEB_APP_REDIRECT_URI');
-    return res.redirect(webRedirectUrl || '/');
+    const redirectUrl: any = new URL(webRedirectUrl || "http://localhost:3000");
+    redirectUrl.searchParams.set('access_token', tokens.access_token);
+    redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+
+    res.redirect(redirectUrl);
+
   }
 
   @Post('refresh')
