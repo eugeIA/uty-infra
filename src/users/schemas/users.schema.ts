@@ -43,8 +43,8 @@ export class User {
     @Prop()
     provider?: string;
 
-    @Prop()
-    tokenFirebase?: string;
+    @Prop({ type: String, required: false, index: true })
+    fcmToken?: string;
 
     @Prop()
     accessToken?: string;

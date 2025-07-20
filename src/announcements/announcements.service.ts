@@ -6,7 +6,7 @@ import {
   Announcement,
   AnnouncementDocument,
 } from './schemas/announcement.schema';
-import { CreateAnnouncementDto } from './dto/create-announcement.dto';
+import { CreateAnnouncementDto } from './dto/create-announcement.dto'; 
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
 import { Cache } from 'cache-manager';
 import { S3Service } from '../aws/s3.service';
@@ -26,6 +26,8 @@ export class AnnouncementsService {
 
   private readonly ANNOUNCEMENTS_ALL_KEY = 'announcements:all';
   private readonly ANNOUNCEMENT_KEY_PREFIX = 'announcement:';
+  private readonly ANNOUNCEMENTS_SELLER = 'announcements:';
+  private readonly ANNOUNCEMENTS_BY_USER_KEY_PREFIX = 'announcements:user:';
 
   private async _updateCachedListOnCreate(
     newAnnouncement: AnnouncementDocument,
@@ -34,9 +36,11 @@ export class AnnouncementsService {
       const allAnnouncements = await this.cacheManager.get<Announcement[]>(
         this.ANNOUNCEMENTS_ALL_KEY,
       );
+
       if (allAnnouncements) {
         console.log('Updating "all announcements" cache on CREATE');
         allAnnouncements.unshift(newAnnouncement.toObject());
+        
         await this.cacheManager.set(this.ANNOUNCEMENTS_ALL_KEY, allAnnouncements);
       }
     } catch (error) {
@@ -118,6 +122,9 @@ export class AnnouncementsService {
           'Annonce créée !',
           `Votre annonce "${populatedAnnouncement.name}" a été créée avec succès.`,
         );
+        await this.cacheManager.del(
+          `${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${userId}`,
+        );
       }
 
       this.eventEmitter.emit('announcement.created', {
@@ -179,26 +186,43 @@ export class AnnouncementsService {
       return cachedData;
     }
 
-    console.log(`Serving announcement ${id} from DB`);
+    console.log(`Serving announcement ${id} from DB and incrementing view count`);
+    // Incrémente atomiquement le compteur de vues et récupère le document mis à jour
     const announcement = await this.announcementModel
-      .findById(id)
+      .findByIdAndUpdate(id, { $inc: { views: 1 } }, { new: true })
       .populate('user')
       .populate('category')
       .populate('subcategory')
       .populate('brand')
       .populate('type')
       .populate('shop')
+      .populate('comments')
       .exec();
 
     if (!announcement) {
       throw new NotFoundException(`Announcement with ID ${id} not found`);
     }
 
+    // Le document a maintenant le compteur de vues à jour
     await this.cacheManager.set(cacheKey, announcement);
+
+    // Mettre à jour les listes en cache car le nombre de vues a changé
+    await this._updateCachedListOnUpdate(announcement);
+
     return announcement;
   }
 
-  async findMyAnnouncements(userId: string): Promise<Announcement[]> {
+  async findMyAnnouncements(userId: any): Promise<Announcement[]> {
+    const userIdString = userId.toString();
+    const cacheKey = `${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${userIdString}`;
+
+    const cachedData = await this.cacheManager.get<Announcement[]>(cacheKey);
+    if (cachedData) {
+      console.log(`Serving announcements for user ${userIdString} from CACHE`);
+      return cachedData;
+    }
+
+    console.log(`Serving announcements for user ${userIdString} from DB`);
     const announcements = await this.announcementModel
       .find({ user: userId })
       .populate('user')
@@ -208,13 +232,15 @@ export class AnnouncementsService {
       .populate('type')
       .populate('shop')
       .exec();
+
+    await this.cacheManager.set(cacheKey, announcements);
     return announcements;
   }
 
   async update(
     id: string,
     updateAnnouncementDto: UpdateAnnouncementDto,
-    files?: Array<Express.Multer.File>): Promise<Announcement> {
+    files?: Array<Express.Multer.File>): Promise<any> {
     // 1. Récupérer l'annonce existante pour obtenir l'ancienne liste d'images
     const existingAnnouncement = await this.announcementModel.findById(id).lean();
     if (!existingAnnouncement) {
@@ -262,16 +288,15 @@ export class AnnouncementsService {
 
     try {
       // 5. Mettre à jour l'annonce dans la base de données
-      const updatedAnnouncement = await this.announcementModel
+      const updatedAnnouncement: any = await this.announcementModel
         .findByIdAndUpdate(id, announcementData, { new: true }) // Utiliser announcementData
-        .populate('user')
-        .populate('category')
-
-      .populate('subcategory')
-      .populate('brand')
-      .populate('type')
-      .populate('shop')
-      .exec();
+          .populate('user')
+          .populate('category')
+          .populate('subcategory')
+          .populate('brand')
+          .populate('type')
+          .populate('shop')
+          .exec();
 
     if (!updatedAnnouncement) {
       // Ce cas ne devrait théoriquement pas être atteint si findById a fonctionné, mais c'est une bonne sécurité.
@@ -284,6 +309,11 @@ export class AnnouncementsService {
        `${this.ANNOUNCEMENT_KEY_PREFIX}${id}`,
        updatedAnnouncement,
      );
+
+     if (updatedAnnouncement.user) {
+       const userId = updatedAnnouncement.user._id.toString();
+       await this.cacheManager.del(`${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${userId}`);
+     }
      return updatedAnnouncement;
    } catch (error) {
      // Rollback si la mise à jour échoue après l'upload
@@ -328,8 +358,46 @@ export class AnnouncementsService {
       await Promise.all(deletePromises);
     }
 
+    if (deletedAnnouncement.user) {
+      const userId = deletedAnnouncement.user.toString();
+      await this.cacheManager.del(`${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${userId}`);
+    }
+
     await this._updateCachedListOnDelete(id);
     await this.cacheManager.del(`${this.ANNOUNCEMENT_KEY_PREFIX}${id}`);
     return deletedAnnouncement;
+  }
+
+  async toggleLike(id: string, userId: string): Promise<any> {
+    const announcement: any = await this.announcementModel.findById(id);
+    if (!announcement) {
+      throw new NotFoundException(`Announcement with ID ${id} not found`);
+    }
+
+    const isLiked = announcement.likes.some(like => like.toString() === userId);
+
+    const updateOperation = isLiked
+      ? { $pull: { likes: userId } }
+      : { $addToSet: { likes: userId } }; // $addToSet évite les doublons
+
+    const updatedAnnouncement: any = await this.announcementModel
+      .findByIdAndUpdate(id, updateOperation, { new: true })
+      .populate('user')
+      .populate('category')
+      .populate('subcategory')
+      .populate('brand')
+      .populate('type')
+      .populate('shop')
+      .exec();
+
+    // Mettre à jour les caches
+    await this.cacheManager.set(`${this.ANNOUNCEMENT_KEY_PREFIX}${id}`, updatedAnnouncement);
+    await this._updateCachedListOnUpdate(updatedAnnouncement);
+    if (updatedAnnouncement.user) {
+      const ownerId = updatedAnnouncement.user._id.toString();
+      await this.cacheManager.del(`${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${ownerId}`);
+    }
+
+    return updatedAnnouncement;
   }
 }

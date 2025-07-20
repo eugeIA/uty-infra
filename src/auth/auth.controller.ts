@@ -47,6 +47,11 @@ export class AuthController {
     res.clearCookie('refresh_token');
   }
 
+  // @@AuthGuard
+  // async getProfile() {
+
+  // }
+
   @Post('request-otp')
   @Throttle({ default: { limit: 10, ttl: 60 } })
   async requestOtp(@Body('phone') phone: string) {

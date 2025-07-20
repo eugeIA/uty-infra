@@ -1,13 +1,14 @@
 /* eslint-disable prettier/prettier */
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
-// import { User } from '../../users/schemas/users.schema';
+import { Document, Types, Schema as MongooseSchema } from 'mongoose';
+import { User } from '../../users/schemas/users.schema';
 // import { Category } from '../../categories/schemas/category.schema';
 // import { Subcategory } from '../../subcategories/schemas/subcategory.schema';
 // import { ProductBrand } from '../../product-brands/schemas/product-brand.schema';
 // import { ProductType } from '../../product-types/schemas/product-type.schema';
 // import { Shop } from '../../shops/schemas/shop.schema';
 // import { Geo, GeoSchema } from '../../common/geo/schemas/geo.schema';
+import { Comment } from '../../comments/schemas/comment.schema';
 
 export type AnnouncementDocument = Announcement & Document;
 
@@ -20,7 +21,7 @@ export class Announcement {
     shop?: Types.ObjectId;
   
     @Prop({ type: Types.ObjectId, ref: 'User', required: true })
-    user: Types.ObjectId;
+    user: User;
   
     @Prop({ type: Types.ObjectId, ref: 'Category', required: true })
     category: Types.ObjectId;
@@ -63,12 +64,15 @@ export class Announcement {
   
     @Prop({ type: [String] })
     location?: string[];
+
+    @Prop({ type: [String] })
+    address?: string[];
+  
+    @Prop({ type: Number, default: 0 })
+    views: number;
   
     @Prop({ type: [{ type: Types.ObjectId, ref: 'User' }], default: [] })
-    seen?: Types.ObjectId[];
-  
-    @Prop({ type: [{ type: Types.ObjectId, ref: 'User' }], default: [] })
-    likes?: Types.ObjectId[];
+    likes?: User[];
   
     @Prop({ type: Object })
     weightRange?: {
@@ -80,13 +84,48 @@ export class Announcement {
     offer_type?: string;
   
     @Prop()
-    rent?: string;
-  
-    @Prop()
     condition?: string;
+
+    // real estate
+    @Prop()
+    area?: string;
+    rooms?: string;
+    rent?: string;
+
+    // service
+    @Prop()
+    availability?:boolean;
+    service_area?: string;
+    payment_frequency?: string
+
+    // mode
+    @Prop()
+    size?:string
+
+    @Prop()
+    color?:string
+
+    // auto
+    @Prop()
+    gearbox?:string
+
+    @Prop()
+    fuel?:string
+
+    @Prop()
+    year?:string
+
+    @Prop()
+    mileage?:string
+
+    @Prop()
+    autoModel?:string
   
     @Prop({ type: Boolean, default: false })
     isSold?: boolean;
+
+    @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: 'Comment' }], default: [] })
+    comments: Comment[];
 }
 
 export const AnnouncementSchema = SchemaFactory.createForClass(Announcement);

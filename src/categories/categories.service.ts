@@ -34,10 +34,12 @@ export class CategoriesService {
     if (cachedData) {
       console.log('Serving categories from CACHE');
       return cachedData;
-    }
+    } 
 
     console.log('Serving categories from DB');
     const categories = await this.categoryModel.find().exec();
+
+    console.log("categories finded: ", categories.length)
     await this.cacheManager.set(this.CATEGORIES_ALL_KEY, categories);
     return categories;
   }
