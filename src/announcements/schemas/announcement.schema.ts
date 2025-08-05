@@ -89,35 +89,36 @@ export class Announcement {
     // real estate
     @Prop()
     area?: string;
+    @Prop()
     rooms?: string;
+    @Prop()
     rent?: string;
+    @Prop()
+    isRent?: string;
 
     // service
     @Prop()
     availability?:boolean;
+    @Prop()
     service_area?: string;
+    @Prop()
     payment_frequency?: string
 
     // mode
     @Prop()
     size?:string
-
     @Prop()
     color?:string
 
     // auto
     @Prop()
     gearbox?:string
-
     @Prop()
     fuel?:string
-
     @Prop()
     year?:string
-
     @Prop()
     mileage?:string
-
     @Prop()
     autoModel?:string
   

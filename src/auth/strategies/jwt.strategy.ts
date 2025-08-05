@@ -1,20 +1,45 @@
 
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable } from '@nestjs/common';
-// import { jwtConstants } from './constants';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { UsersService } from 'src/users/users.service';
+import { Request } from 'express';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly usersService: UsersService,
+  ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+        (request: Request) => {
+          const cookie = request.headers.cookie;
+          if (!cookie) {
+            return null;
+          }
+          const accessTokenCookie = cookie
+            .split(';')
+            .find((c) => c.trim().startsWith('access_token='));
+          if (!accessTokenCookie) {
+            return null;
+          }
+          return accessTokenCookie.split('=')[1];
+        },
+      ]),
       ignoreExpiration: false,
-      secretOrKey: "jwt-secret",
+      secretOrKey: configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
     });
   }
 
-  async validate(payload: any) {
-    return { userId: payload.sub, username: payload.username };
+  async validate(payload: { sub: string }): Promise<UserDocument> {
+    const user = await this.usersService.findOne(payload.sub);
+    if (!user) {
+      throw new UnauthorizedException('Token invalide ou expiré.');
+    }
+    return user;
   }
 }

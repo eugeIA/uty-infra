@@ -1,35 +1,44 @@
 /* eslint-disable prettier/prettier */
-import { IsNotEmpty, IsString, IsMongoId, IsNumber, IsArray, IsOptional, IsEnum } from 'class-validator';
-import { Geo } from '../../common/geo/schemas/geo.schema';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsArray,
+  IsMongoId,
+  IsBoolean,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+
+class PriceRangeDto {
+  @IsNumber()
+  minimum: number;
+
+  @IsNumber()
+  maximum: number;
+}
+
+class WeightRangeDto {
+  @IsNumber()
+  valueMin: number;
+
+  @IsNumber()
+  valueMax: number;
+}
 
 export class CreateAnnouncementDto {
-  @IsNotEmpty()
-  @IsString()
-  name: string;
-
-  @IsNotEmpty()
-  @IsString()
-  description: string;
-
-  @IsNotEmpty()
+  @IsOptional()
   @IsMongoId()
-  user: string;
+  seller?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsMongoId()
+  shop?: string;
+
+  @IsMongoId()
+  @IsNotEmpty()
   category: string;
-
-  @IsOptional()
-  @IsMongoId()
-  subcategory: string;
-
-  @IsNotEmpty()
-  @IsMongoId()
-  currency: string;
-
-  @IsOptional()
-  @IsMongoId()
-  brand?: string;
 
   @IsOptional()
   @IsMongoId()
@@ -37,32 +46,126 @@ export class CreateAnnouncementDto {
 
   @IsOptional()
   @IsMongoId()
-  shop?: string;
+  brand?: string;
 
   @IsOptional()
-  location?: Geo;
+  @IsMongoId()
+  subcategory?: string;
 
-  @IsNumber()
-  price: number;
-
-  @IsOptional()
-  rent: string;
-
-  @IsOptional()
-  condition: string;
+  @IsString()
+  @IsNotEmpty()
+  name: string;
 
   @IsOptional()
-  weightRange: string[];
+  @IsString()
+  description?: string;
 
   @IsOptional()
   @IsNumber()
-  quantity: number;
+  price?: number;
 
+  @IsOptional()
+  @IsNumber()
+  quantity?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PriceRangeDto)
+  priceRange?: PriceRangeDto;
+
+  @IsOptional()
+  @IsNumber()
+  rentPrice?: number;
+
+  @IsOptional()
+  @IsMongoId()
+  currency?: string;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   images?: string[];
 
   @IsOptional()
-  @IsEnum(['pending', 'approved', 'rejected'])
-  status?: string;
+  @IsArray()
+  @IsString({ each: true })
+  location?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  address?: string[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WeightRangeDto)
+  weightRange?: WeightRangeDto;
+
+  @IsOptional()
+  @IsString()
+  offer_type?: string;
+
+  @IsOptional()
+  @IsString()
+  condition?: string;
+
+  // real estate
+  @IsOptional()
+  @IsString()
+  area?: string;
+
+  @IsOptional()
+  @IsString()
+  rooms?: string;
+
+  @IsOptional()
+  @IsString()
+  rent?: string;
+
+  @IsOptional()
+  @IsString()
+  isRent?: string;
+
+  // service
+  @IsOptional()
+  @IsBoolean()
+  availability?: boolean;
+
+  @IsOptional()
+  @IsString()
+  service_area?: string;
+
+  @IsOptional()
+  @IsString()
+  payment_frequency?: string;
+
+  // mode
+  @IsOptional()
+  @IsString()
+  size?: string;
+
+  @IsOptional()
+  @IsString()
+  color?: string;
+
+  // auto
+  @IsOptional()
+  @IsString()
+  gearbox?: string;
+
+  @IsOptional()
+  @IsString()
+  fuel?: string;
+
+  @IsOptional()
+  @IsString()
+  year?: string;
+
+  @IsOptional()
+  @IsString()
+  mileage?: string;
+
+  @IsOptional()
+  @IsString()
+  autoModel?: string;
 }

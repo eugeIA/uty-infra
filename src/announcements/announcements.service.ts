@@ -7,6 +7,7 @@ import {
   AnnouncementDocument,
 } from './schemas/announcement.schema';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto'; 
+import { UserDocument } from '../users/schemas/users.schema';
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
 import { Cache } from 'cache-manager';
 import { S3Service } from '../aws/s3.service';
@@ -91,6 +92,7 @@ export class AnnouncementsService {
 
   async create(
     createAnnouncementDto: CreateAnnouncementDto,
+    user: any,
     files?: Array<Express.Multer.File>,
   ): Promise<any> {
     const imageUrls: string[] = [];
@@ -106,6 +108,7 @@ export class AnnouncementsService {
     try {
       const announcementData = {
         ...createAnnouncementDto,
+        user: user._id,
         images: imageUrls, // Remplacer/définir les images avec celles qui ont été uploadées
       };
 
@@ -132,6 +135,7 @@ export class AnnouncementsService {
         userId: populatedAnnouncement.user._id.toString(),
         name: populatedAnnouncement.name,
       });
+      
       return populatedAnnouncement;
     } catch (error) {
       // En cas d'échec de la sauvegarde en BDD, on supprime les images déjà uploadées

@@ -61,6 +61,19 @@ export class ShopsService {
     return shop;
   }
 
+  async findShopByUserId(userId: string): Promise<any> {
+    try {
+      const shop = await this.shopModel.findOne({ user: userId }).populate('user').exec();
+      if (!shop) {
+        throw new NotFoundException(`Shop not found for user ID ${userId}`);
+      }
+      return shop;
+    } catch (error) {
+      console.error(`Error finding shop for user ID ${userId}:`, error);
+      throw error;
+    }
+  }
+
   async update(id: string, updateShopDto: UpdateShopDto): Promise<Shop> {
     const updatedShop = await this.shopModel
       .findByIdAndUpdate(id, updateShopDto, { new: true })
