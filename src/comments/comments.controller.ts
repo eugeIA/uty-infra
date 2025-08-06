@@ -1,54 +1,53 @@
 /* eslint-disable prettier/prettier */
 import {
   Controller,
-  Get,
   Post,
   Body,
-  Patch,
   Param,
-  Delete,
   UseGuards,
-  ForbiddenException,
+  Patch,
+  Delete,
+  Get,
 } from '@nestjs/common';
 import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { GetUser } from '../auth/decorators/get-user.decorator';
-import { UserDocument } from '../users/schemas/users.schema';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { GetUser } from 'src/auth/decorators/get-user.decorator';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
-@Controller()
+@Controller('comments')
 export class CommentsController {
   constructor(private readonly commentsService: CommentsService) {}
 
   @UseGuards(JwtAuthGuard)
-  @Post('announcements/:announcementId/comments')
+  @Post(':announcementId')
   create(
+    @GetUser() user: UserDocument,
     @Param('announcementId') announcementId: string,
     @Body() createCommentDto: CreateCommentDto,
-    @GetUser() user: any,
   ) {
-    return this.commentsService.create(
-      announcementId,
-      user._id.toString(),
-      createCommentDto,
-    );
+    return this.commentsService.create(announcementId, user.id, createCommentDto);
   }
 
-  @Get('announcements/:announcementId/comments')
+  @Get('announcement/:announcementId')
   findAllForAnnouncement(@Param('announcementId') announcementId: string) {
     return this.commentsService.findAllForAnnouncement(announcementId);
   }
 
   @UseGuards(JwtAuthGuard)
-  @Patch('comments/:id')
-  update(@Param('id') id: string, @Body() updateCommentDto: UpdateCommentDto, @GetUser() user: any) {
-    return this.commentsService.update(id, user._id.toString(), updateCommentDto);
+  @Patch(':id')
+  update(
+    @GetUser() user: UserDocument,
+    @Param('id') id: string,
+    @Body() updateCommentDto: UpdateCommentDto,
+  ) {
+    return this.commentsService.update(id, user.id, updateCommentDto);
   }
 
   @UseGuards(JwtAuthGuard)
-  @Delete('comments/:id')
-  remove(@Param('id') id: string, @GetUser() user: any) {
-    return this.commentsService.remove(id, user._id.toString());
+  @Delete(':id')
+  remove(@GetUser() user: UserDocument, @Param('id') id: string) {
+    return this.commentsService.remove(id, user.id);
   }
 }

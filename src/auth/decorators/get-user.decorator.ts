@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { UserDocument } from '../../users/schemas/users.schema';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 export const GetUser = createParamDecorator(
   (data: unknown, ctx: ExecutionContext): UserDocument => {

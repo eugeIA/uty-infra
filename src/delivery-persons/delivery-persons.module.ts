@@ -6,12 +6,20 @@ import {
   DeliveryPerson,
   DeliveryPersonSchema,
 } from './schemas/delivery-person.schema';
+import { Delivery, DeliverySchema } from '../deliveries/schemas/delivery.schema'; 
+import { Order, OrderSchema } from '../orders/schemas/order.schema';
+import { FirebaseModule } from '../firebase/firebase.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: DeliveryPerson.name, schema: DeliveryPersonSchema },
+      { name: Delivery.name, schema: DeliverySchema },
+      { name: Order.name, schema: OrderSchema },
     ]),
+    FirebaseModule,
+    NotificationsModule,
   ],
   controllers: [DeliveryPersonsController],
   providers: [DeliveryPersonsService],

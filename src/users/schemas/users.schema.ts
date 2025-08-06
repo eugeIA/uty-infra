@@ -2,6 +2,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 import { Geo } from '../../common/geo/schemas/geo.schema';
+import { Role } from '../../auth/enums/roles.enum';
 
 export type UserDocument = User & Document;
 
@@ -18,6 +19,9 @@ export class User {
         trim: true,
     })
     username: string;
+
+    @Prop({ type: [String], enum: Role, default: [Role.User] })
+    roles: Role[];
 
     @Prop({ unique: true, sparse: true })
     googleId?: string;

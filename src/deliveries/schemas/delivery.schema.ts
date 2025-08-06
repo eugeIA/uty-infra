@@ -1,31 +1,33 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Schema as MongooseSchema } from 'mongoose';
+import { Document, Types } from 'mongoose';
+import { Order } from '../../orders/schemas/order.schema';
+import { DeliveryPerson } from '../../delivery-persons/schemas/delivery-person.schema';
 
 export type DeliveryDocument = Delivery & Document;
 
 @Schema({ timestamps: true })
 export class Delivery {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Order', required: true })
-  orderId: MongooseSchema.Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'Order', required: true })
+  orderId: Order | Types.ObjectId;
 
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', required: true })
-  userId: MongooseSchema.Types.ObjectId;
-
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'DeliveryPerson' })
-  deliveryPersonId: MongooseSchema.Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DeliveryPerson' })
+  deliveryPersonId: DeliveryPerson | Types.ObjectId;
 
   @Prop({
-    required: true,
-    enum: ['pending', 'assigned', 'picked_up', 'in_transit', 'delivered', 'cancelled'],
+    type: String,
+    enum: ['pending', 'assigned', 'in_transit', 'delivered', 'failed'],
     default: 'pending',
   })
   status: string;
 
   @Prop()
-  deliveredAt?: Date;
+  pickupLocation: string;
 
-  @Prop({ min: 1, max: 5 })
-  rating?: number;
+  @Prop()
+  deliveryLocation: string;
+
+  @Prop()
+  deliveredAt: Date;
 }
 
 export const DeliverySchema = SchemaFactory.createForClass(Delivery);

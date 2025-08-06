@@ -1,37 +1,48 @@
 /* eslint-disable prettier/prettier */
-import { Controller, Get, Post, Body, Param, Patch } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Get,
+  Param,
+  Patch,
+  UseGuards,
+} from '@nestjs/common';
 import { OrdersService } from './orders.service';
-import { CreateOrderDto } from './dto/create-order.dto';
+import { CreateOrderDto } from './dto/create-order.dto'; // Assurez-vous que l'import est correct
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto'; // Assurez-vous que l'import est correct
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { GetUser } from 'src/auth/decorators/get-user.decorator';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Controller('orders')
+@UseGuards(JwtAuthGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
-  create(@Body() createOrderDto: CreateOrderDto) {
-    return this.ordersService.create(createOrderDto);
+  create(@GetUser() user: UserDocument, @Body() createOrderDto: CreateOrderDto) {
+    return this.ordersService.create(user.id, createOrderDto);
   }
 
-  @Get()
-  findAll() {
-    return this.ordersService.findAll();
+  @Get('my-orders')
+  findAllForUser(@GetUser() user: UserDocument) {
+    return this.ordersService.findAllForUser(user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.ordersService.findOne(id);
+  findOne(@GetUser() user: UserDocument, @Param('id') id: string) {
+    // Le service doit vérifier si l'utilisateur est autorisé à voir cette commande
+    return this.ordersService.findOne(id, user);
   }
 
-  @Patch(':id/status/:status')
-  updateStatus(@Param('id') id: string, @Param('status') status: string) {
-    return this.ordersService.updateStatus(id, status);
-  }
-
-  @Patch(':id/assign/:deliveryPersonId')
-  assignDeliveryPerson(
+  @Patch(':id/status')
+  updateStatus(
+    @GetUser() user: UserDocument,
     @Param('id') id: string,
-    @Param('deliveryPersonId') deliveryPersonId: string,
+    @Body() updateOrderStatusDto: UpdateOrderStatusDto,
   ) {
-    return this.ordersService.assignDeliveryPerson(id, deliveryPersonId);
+    // Le service doit vérifier si l'utilisateur est autorisé à mettre à jour le statut (ex: propriétaire de la boutique)
+    return this.ordersService.updateStatus(id, updateOrderStatusDto, user);
   }
 }

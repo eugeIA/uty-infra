@@ -1,40 +1,15 @@
-/* eslint-disable prettier/prettier */
-import {
-  IsNotEmpty,
-  IsMongoId,
-  IsNumber,
-  IsArray,
-  ValidateNested,
-  IsObject,
-} from 'class-validator';
+import { IsNotEmpty, IsString, IsArray, ValidateNested, ArrayMinSize } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Geo } from '../../common/geo/schemas/geo.schema';
-
-class OrderItemDto {
-  @IsNotEmpty()
-  @IsMongoId()
-  productId: string;
-
-  @IsNotEmpty()
-  @IsNumber()
-  quantity: number;
-
-  @IsNotEmpty()
-  @IsNumber()
-  price: number;
-}
+import { OrderItemDto } from './order-item.dto';
 
 export class CreateOrderDto {
-  @IsNotEmpty()
-  @IsMongoId()
-  userId: string;
-
   @IsArray()
   @ValidateNested({ each: true })
+  @ArrayMinSize(1)
   @Type(() => OrderItemDto)
   items: OrderItemDto[];
 
   @IsNotEmpty()
-  @IsObject()
-  deliveryAddress: Geo;
+  @IsString()
+  deliveryAddress: string;
 }

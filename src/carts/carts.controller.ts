@@ -1,52 +1,44 @@
 /* eslint-disable prettier/prettier */
 import {
   Controller,
-  Get,
   Post,
   Body,
-  Patch,
-  Param,
+  Get,
   Delete,
-  Request,
+  Param,
+  UseGuards,
 } from '@nestjs/common';
 import { CartsService } from './carts.service';
-import { AddToCartDto } from './dto/add-to-cart.dto';
-import { UpdateCartItemDto } from './dto/update-cart-item.dto';
+import { AddItemDto } from './dto/add-item.dto'; // L'import existe déjà, mais on s'assure qu'il pointe vers le nouveau fichier
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { GetUser } from 'src/auth/decorators/get-user.decorator';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Controller('carts')
+@UseGuards(JwtAuthGuard)
 export class CartsController {
   constructor(private readonly cartsService: CartsService) {}
 
+  @Post('items')
+  addItemToCart(@GetUser() user: UserDocument, @Body() itemDto: AddItemDto) {
+    return this.cartsService.addItem(user.id, itemDto);
+  }
+
   @Get()
-  getCart(@Request() req) {
-    return this.cartsService.getCart(req.user.userId);
-  }
-
-  @Post('add')
-  addToCart(@Request() req, @Body() addToCartDto: AddToCartDto) {
-    return this.cartsService.addToCart(req.user.userId, addToCartDto);
-  }
-
-  @Patch('items/:itemId')
-  updateCartItem(
-    @Request() req,
-    @Param('itemId') itemId: string,
-    @Body() updateCartItemDto: UpdateCartItemDto,
-  ) {
-    return this.cartsService.updateCartItem(
-      req.user.userId,
-      itemId,
-      updateCartItemDto,
-    );
+  getCart(@GetUser() user: UserDocument) {
+    return this.cartsService.getCart(user.id);
   }
 
   @Delete('items/:itemId')
-  removeFromCart(@Request() req, @Param('itemId') itemId: string) {
-    return this.cartsService.removeFromCart(req.user.userId, itemId);
+  removeItemFromCart(
+    @GetUser() user: UserDocument,
+    @Param('itemId') itemId: string,
+  ) {
+    return this.cartsService.removeItem(user.id, itemId);
   }
 
   @Delete()
-  clearCart(@Request() req) {
-    return this.cartsService.clearCart(req.user.userId);
+  clearCart(@GetUser() user: UserDocument) {
+    return this.cartsService.clearCart(user.id);
   }
 }

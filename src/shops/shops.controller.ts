@@ -13,6 +13,8 @@ import { ShopsService } from './shops.service';
 import { CreateShopDto } from './dto/create-shop.dto';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UpdateShopDto } from './dto/update-shop.dto';
+import { GetUser } from 'src/auth/decorators/get-user.decorator';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Controller('shops')
 export class ShopsController {
@@ -20,8 +22,8 @@ export class ShopsController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() createShopDto: CreateShopDto) {
-    return this.shopsService.create(createShopDto);
+  create(@GetUser() user: UserDocument, @Body() createShopDto: CreateShopDto) {
+    return this.shopsService.create(createShopDto, user);
   }
 
   @Get()
@@ -35,20 +37,24 @@ export class ShopsController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Get('user/:userId')
-  findShopByUserId(@Param('userId') userId: string) {
-    return this.shopsService.findShopByUserId(userId);
+  @Get('mine')
+  findUserShop(@GetUser() user: UserDocument) {
+    return this.shopsService.findShopByUserId(user.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateShopDto: UpdateShopDto) {
-    return this.shopsService.update(id, updateShopDto);
+  update(
+    @GetUser() user: UserDocument,
+    @Param('id') id: string,
+    @Body() updateShopDto: UpdateShopDto,
+  ) {
+    return this.shopsService.update(id, updateShopDto, user);
   }
 
   @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.shopsService.remove(id);
+  remove(@GetUser() user: UserDocument, @Param('id') id: string) {
+    return this.shopsService.remove(id, user);
   }
 }

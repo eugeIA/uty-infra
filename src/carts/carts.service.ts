@@ -3,8 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Cart, CartDocument } from './schemas/cart.schema';
-import { AddToCartDto } from './dto/add-to-cart.dto';
-import { UpdateCartItemDto } from './dto/update-cart-item.dto';
+import { AddItemDto } from './dto/add-item.dto';
 
 @Injectable()
 export class CartsService {
@@ -27,21 +26,21 @@ export class CartsService {
     return cart;
   }
 
-  async addToCart(
+  async addItem(
     userId: string,
-    addToCartDto: AddToCartDto,
+    itemDto: AddItemDto,
   ): Promise<CartDocument> {
     const cart = await this.getCart(userId);
     const existingProductIndex = cart.products.findIndex(
-      (item) => item.productId.toString() === addToCartDto.productId,
+      (item) => item.productId.toString() === itemDto.productId,
     );
 
     if (existingProductIndex > -1) {
-      cart.products[existingProductIndex].quantity += addToCartDto.quantity;
+      cart.products[existingProductIndex].quantity += itemDto.quantity;
     } else {
       cart.products.push({
-        productId: new Types.ObjectId(addToCartDto.productId),
-        quantity: addToCartDto.quantity,
+        productId: new Types.ObjectId(itemDto.productId),
+        quantity: itemDto.quantity,
         status: 'not payed',
       });
     }
@@ -49,10 +48,10 @@ export class CartsService {
     return cart.save();
   }
 
-  async updateCartItem(
+  async updateItemQuantity(
     userId: string,
     productId: string,
-    updateCartItemDto: UpdateCartItemDto,
+    quantity: number,
   ): Promise<CartDocument> {
     const cart = await this.getCart(userId);
     const product = cart.products.find(
@@ -63,11 +62,11 @@ export class CartsService {
       throw new NotFoundException('Cart product not found');
     }
 
-    product.quantity = updateCartItemDto.quantity;
+    product.quantity = quantity;
     return cart.save();
   }
 
-  async removeFromCart(
+  async removeItem(
     userId: string,
     productId: string,
   ): Promise<CartDocument> {

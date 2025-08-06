@@ -244,7 +244,9 @@ export class AnnouncementsService {
   async update(
     id: string,
     updateAnnouncementDto: UpdateAnnouncementDto,
-    files?: Array<Express.Multer.File>): Promise<any> {
+    files?: Array<Express.Multer.File>,
+    user?: any,
+  ): Promise<any> {
     // 1. Récupérer l'annonce existante pour obtenir l'ancienne liste d'images
     const existingAnnouncement = await this.announcementModel.findById(id).lean();
     if (!existingAnnouncement) {
