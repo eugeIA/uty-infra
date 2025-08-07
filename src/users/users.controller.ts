@@ -1,22 +1,19 @@
 /* eslint-disable prettier/prettier */
-import { Controller, Post, Body, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { LoginUserDto } from './dto/login-user.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { GetUser } from '../auth/decorators/get-user.decorator';
+import { UserDocument } from './schemas/users.schema';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // @Post('register')
-  // register(@Body() createUserDto: CreateUserDto) {
-  //   return this.usersService.register(createUserDto);
-  // }
-
-  // @Post('login')
-  // login(@Body() loginUserDto: LoginUserDto) {
-  //   return this.usersService.login(loginUserDto);
-  // }
+  @UseGuards(JwtAuthGuard)
+  @Get('profile')
+  getProfile(@GetUser() user: UserDocument) {
+    return user;
+  }
 
   @Get()
   findAll() {
