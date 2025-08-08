@@ -193,7 +193,7 @@ export class AnnouncementsService {
     console.log(`Serving announcement ${id} from DB and incrementing view count`);
     // Incrémente atomiquement le compteur de vues et récupère le document mis à jour
     const announcement = await this.announcementModel
-      .findByIdAndUpdate(id, { $inc: { views: 1 } }, { new: true })
+      .findByIdAndUpdate({_id: id}, { $inc: { views: 1 } }, { new: true })
       .populate('user')
       .populate('category')
       .populate('subcategory')
@@ -216,7 +216,7 @@ export class AnnouncementsService {
     return announcement;
   }
 
-  async findMyAnnouncements(userId: any): Promise<Announcement[]> {
+  async findMyAnnouncements(userId: any): Promise<any> {
     const userIdString = userId.toString();
     const cacheKey = `${this.ANNOUNCEMENTS_BY_USER_KEY_PREFIX}${userIdString}`;
 

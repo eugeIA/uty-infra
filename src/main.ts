@@ -16,7 +16,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, documentFactory);
 
   app.enableCors({
-    origin: '*', // ou '*' pour autoriser tous les domaines (déconseillé en production)
+    origin: ['http://localhost:3000'], // ou '*' pour autoriser tous les domaines (déconseillé en production)
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });

@@ -13,7 +13,7 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<any> {
-    return this.userModel.findById(id).exec();
+    return this.userModel.findOne({_id: id}).exec();
   }
 
   async register(phone: string, username: string): Promise<any> {

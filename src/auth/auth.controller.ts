@@ -146,7 +146,7 @@ export class AuthController {
   async refresh(@GetUser() user: UserDocument, @Res({ passthrough: true }) res: Response) {
     const tokens = await this.authService.refreshTokens(user);
     this.setAuthCookies(res, tokens);
-    return tokens;
+    return { message: 'success' };
   }
 
   @Post('logout')

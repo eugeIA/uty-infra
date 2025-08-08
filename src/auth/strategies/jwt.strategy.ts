@@ -18,12 +18,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ExtractJwt.fromAuthHeaderAsBearerToken(),
         (request: Request) => {
           const cookie = request.headers.cookie;
+          console.log('cookie', cookie);
           if (!cookie) {
             return null;
           }
           const accessTokenCookie = cookie
             .split(';')
             .find((c) => c.trim().startsWith('access_token='));
+          console.log('accessTokenCookie', accessTokenCookie)
           if (!accessTokenCookie) {
             return null;
           }
@@ -36,7 +38,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: { sub: string }): Promise<UserDocument> {
-    const user = await this.usersService.findOne(payload.sub);
+    const user = await this.usersService.findById(payload.sub);
+    console.log('user finded', user);
     if (!user) {
       throw new UnauthorizedException('Token invalide ou expiré.');
     }
