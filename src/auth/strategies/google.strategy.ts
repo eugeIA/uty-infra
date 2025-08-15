@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, Profile } from 'passport-google-oauth20';
 import { ConfigService } from '@nestjs/config';
@@ -7,6 +7,8 @@ import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
+  private readonly logger = new Logger(GoogleStrategy.name);
+
   constructor(
     private readonly configService: ConfigService,
     private readonly authService: AuthService,
@@ -24,7 +26,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     _refreshToken: string,
     profile: Profile,
   ): Promise<UserDocument> {
-    console.log("on validating google strategy")
+    this.logger.log(`Validating Google OAuth profile for: ${profile.displayName} (${profile.id})`);
     return this.authService.validateOAuthUser({
       provider: 'google',
       googleId: profile.id,

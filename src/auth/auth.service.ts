@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 // import { KeccelOtpClient } from '../shared/keccel-otp.client';
@@ -9,6 +9,8 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
@@ -21,7 +23,7 @@ export class AuthService {
     const [access_token, refresh_token] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: process.env.JWT_ACCESS_SECRET || 'your_access_secret',
-        expiresIn: '15m',
+        expiresIn: '2h',
       }),
       this.jwtService.signAsync(payload, {
         secret: process.env.JWT_REFRESH_SECRET || 'your_refresh_secret',
@@ -51,7 +53,7 @@ export class AuthService {
 
     const response = await this.otpClient.sendCode(formattedPhone);
 
-    console.log("otp response:", response.data)
+    this.logger.log(`OTP sent to ${formattedPhone}. Response status: ${response.data.status}`);
     return { 
       message: response.data.description,
       phone, 
@@ -62,18 +64,19 @@ export class AuthService {
   async verifyOtp(phone: string, otp: string) {
     const response = await this.otpClient.verifyCode(phone, otp);
 
-    if (response?.data?.statusOTP !== 'INVALID') { // Ceci dépend de l'implémentation de otpClient
+    // En supposant que le statut de succès est 'VALID' ou similaire.
+    if (response?.data?.statusOTP === 'INVALID' || !response?.data?.statusOTP) { // Ceci dépend de l'implémentation de otpClient
       throw new UnauthorizedException('Code OTP invalide.');
     }
 
     const user = await this.usersService.findOne(phone);
     if (user) {
+      this.logger.log(`User with phone ${phone} found after OTP verification. Logging in.`);
       const tokens = await this._generateTokens(user);
       return { tokens: tokens, status: 'verified_and_logged_in' };
     }
 
-    console.log("verify otp response:", response.data)
-
+    this.logger.log(`OTP for phone ${phone} verified, but no user found. Proceeding to registration.`);
     return { 
       phone, 
       status: response.data.statusOTP
@@ -81,13 +84,16 @@ export class AuthService {
   }
 
   async register(phone: string, username: string){
+    this.logger.log(`Registering new user with phone: ${phone} and username: ${username}`);
     const user = await this.usersService.register(phone, username);
     return this._generateTokens(user);
   }
 
   async login(phone: string){
+    this.logger.log(`Login attempt for phone: ${phone}`);
     const user = await this.usersService.findOne(phone);
     if (!user) {
+      this.logger.warn(`Login failed: User with phone ${phone} not found.`);
       throw new NotFoundException(`Utilisateur avec le téléphone ${phone} non trouvé.`);
     }
     this.eventEmitter.emit('auth.login', {
@@ -96,6 +102,7 @@ export class AuthService {
       timestamp: new Date(),
     });
     return this._generateTokens(user);
+    this.logger.log(`Login successful for user: ${user._id}`);
   }
 
   async validateOAuthUser(profile: { provider: any; email: any; image: any; name: string, googleId: any }): Promise<UserDocument> {
@@ -115,12 +122,35 @@ export class AuthService {
     return this._generateTokens(user);
   }
 
-  async refreshTokens(user: UserDocument) {
-    // L'utilisateur et le jeton ont déjà été validés par le RefreshJwtGuard.
+  async refreshTokens(user: any, oldAccessToken: string) {
+    this.logger.log(`Refreshing tokens for user: ${user._id}`);
+    // Le RefreshJwtGuard a déjà validé l'utilisateur et son refresh token (y compris la correspondance avec la BDD).
+
+    // 1. (Optionnel mais recommandé) Vérifier que l'ancien accessToken correspond bien à l'utilisateur.
+    //    C'est une mesure de sécurité supplémentaire ("token binding").
+    const oldPayload = await this.validateTokenStructure(oldAccessToken);
+    
+    if (oldPayload.sub !== user._id.toString()) {
+      throw new UnauthorizedException('Token mismatch');
+    }
+
+    // 2. Générer de nouveaux tokens
     return this._generateTokens(user);
   }
 
+  private async validateTokenStructure(token: string) {
+    try {
+      return this.jwtService.verify(token, {
+        ignoreExpiration: true, // Ignore l'expiration mais vérifie la signature
+        secret: process.env.JWT_ACCESS_SECRET
+      });
+    } catch (e) {
+      throw new UnauthorizedException('Invalid token structure');
+    }
+  }
+
   async logout(userId: string) {
+    this.logger.log(`User ${userId} logging out.`);
     this.eventEmitter.emit('auth.logout', {
       userId: userId,
       timestamp: new Date(),

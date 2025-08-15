@@ -39,11 +39,9 @@ export class AnnouncementsController {
     return this.announcementsService.findAll();
   }
 
-  
   @UseGuards(JwtAuthGuard)
   @Get('mine')
   findMyAnnouncements(@GetUser() user: UserDocument) {
-    console.log('user announcements owner:', user);
     return this.announcementsService.findMyAnnouncements(user._id);
   }
 
@@ -51,7 +49,6 @@ export class AnnouncementsController {
   findOne(@Param('id') id: string) {
     return this.announcementsService.findOne(id);
   }
-
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')

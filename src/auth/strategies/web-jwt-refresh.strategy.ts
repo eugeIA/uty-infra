@@ -1,24 +1,27 @@
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { UsersService } from 'src/users/users.service';
+import * as bcrypt from 'bcrypt';
+import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Injectable()
 export class RefreshJwtStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
-  constructor() {
+  private readonly logger = new Logger(RefreshJwtStrategy.name);
+
+  constructor(private usersService: UsersService) {
     super({
        jwtFromRequest: ExtractJwt.fromExtractors([
-        ExtractJwt.fromAuthHeaderAsBearerToken(),
         (request: Request) => {
           const cookie = request.headers.cookie;
-          // console.log('cookie', cookie);
           if (!cookie) {
             return null;
           }
           const refreshTokenCookie = cookie
             .split(';')
             .find((c) => c.trim().startsWith('refresh_token='));
-          // console.log('refreshTokenCookie', refreshTokenCookie)
+
           if (!refreshTokenCookie) {
             return null;
           }
@@ -30,22 +33,28 @@ export class RefreshJwtStrategy extends PassportStrategy(Strategy, 'jwt-refresh'
     });
   }
 
-  validate(req: Request, payload: any) {
-    let refreshToken: any;
-    const authHeader = req.get('Authorization');
-    const refreshTokenCookie = req.headers.cookie;
+  async validate(req: Request, payload: { sub: string }): Promise<UserDocument> {
+    this.logger.debug(`Validating refresh token for user: ${payload.sub}`);
+    const refreshToken = req.cookies?.refresh_token;
+    if (!refreshToken) {
+      this.logger.warn(`Refresh token not found in cookies for user: ${payload.sub}`);
+      throw new UnauthorizedException('Refresh token manquant ou invalide');
+    }
 
-    if(refreshTokenCookie) {
-      const refreshTokenCookieValue = refreshTokenCookie.split(';').find((c) => c.trim().startsWith('refresh_token='));
-      if (refreshTokenCookieValue) {
-        refreshToken = refreshTokenCookieValue.split('=')[1];
-      }
+    const user = await this.usersService.findById(payload.sub);
+    if (!user || !user.refreshToken) {
+      this.logger.warn(`Access denied for user ${payload.sub}: User or stored refresh token not found.`);
+      throw new UnauthorizedException('Accès refusé. Session invalide.');
     }
-    if (!authHeader && !refreshTokenCookie) {
-      throw new Error('Authorization header is missing');
+
+    const isRefreshTokenMatching = await bcrypt.compare(refreshToken, user.refreshToken);
+
+    if (!isRefreshTokenMatching) {
+      this.logger.warn(`Access denied for user ${payload.sub}: Refresh token mismatch.`);
+      throw new UnauthorizedException('Accès refusé. Les jetons ne correspondent pas.');
     }
-    
-    refreshToken = authHeader?.replace('Bearer', '').trim();
-    return { ...payload, refreshToken };
+
+    this.logger.log(`Refresh token validated successfully for user: ${user._id}`);
+    return user;
   }
 }

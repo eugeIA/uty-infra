@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Res, Get, Req, Patch } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Res, Get, Req, Patch, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response, CookieOptions } from 'express';
@@ -28,7 +28,7 @@ export class AuthController {
 
     this.accessTokenCookieOptions = {
       ...commonCookieOptions,
-      maxAge: 15 * 60 * 1000, // 15 minutes
+      maxAge: 2 * 60 * 60 * 1000, // 60 minutes
     };
 
     this.refreshTokenCookieOptions = {
@@ -134,20 +134,46 @@ export class AuthController {
     // Pour une application web, on redirige vers une page de succès. Les jetons sont dans les cookies.
     const webRedirectUrl = this.configService.get<string>('WEB_APP_REDIRECT_URI');
     const redirectUrl: any = new URL(webRedirectUrl || "http://localhost:3000");
-    redirectUrl.searchParams.set('access_token', tokens.access_token);
-    redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+    // redirectUrl.searchParams.set('access_token', tokens.access_token);
+    // redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
 
     res.redirect(redirectUrl);
 
   }
 
-  @Post('refresh')
+  @Post('refresh/accessToken')
   @UseGuards(RefreshJwtGuard)
-  async refresh(@GetUser() user: UserDocument, @Res({ passthrough: true }) res: Response) {
-    const tokens = await this.authService.refreshTokens(user);
+  async refresh(
+    @GetUser() user: UserDocument,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response
+  ) {
+
+    console.log('refreshing tokens...');
+    // Récupère l'ancien accessToken depuis les cookies
+    const oldAccessToken = req.cookies?.access_token;
+
+    if (!oldAccessToken) {
+      throw new UnauthorizedException('Ancien access token manquant.');
+    }
+    
+    // Vérifie et génère de nouveaux tokens
+    const tokens = await this.authService.refreshTokens(
+      user, 
+      oldAccessToken // Passer l'ancien token pour vérification
+    );
+
     this.setAuthCookies(res, tokens);
-    return { message: 'success' };
+    return { message: 'Tokens rafraîchis avec succès' };
   }
+
+  // @Post('refresh')
+  // @UseGuards(RefreshJwtGuard)
+  // async refresh(@GetUser() user: UserDocument, @Res({ passthrough: true }) res: Response) {
+  //   const tokens = await this.authService.refreshTokens(user);
+  //   this.setAuthCookies(res, tokens);
+  //   return { message: 'success' };
+  // }
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)

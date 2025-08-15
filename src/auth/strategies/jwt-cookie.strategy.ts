@@ -1,12 +1,14 @@
 // src/auth/strategies/jwt-cookie.strategy.ts
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { Request } from 'express';
 import { UsersService } from 'src/users/users.service';
 
 @Injectable()
 export class JwtCookieStrategy extends PassportStrategy(Strategy, 'jwt-cookie') {
+  private readonly logger = new Logger(JwtCookieStrategy.name);
+
   constructor(private usersService: UsersService) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([(request: Request) => {
@@ -30,11 +32,11 @@ export class JwtCookieStrategy extends PassportStrategy(Strategy, 'jwt-cookie') 
   }
 
   async validate(payload: any) {
-    // if (!payload) throw new UnauthorizedException('Cookie invalide');
-    // return { userId: payload.sub, email: payload.email };
+    this.logger.debug(`Validating JWT from cookie for user: ${payload.sub}`);
 
-    const user = await this.usersService.findOne(payload.sub);
+    const user = await this.usersService.findById(payload.sub);
     if (!user) {
+      this.logger.warn(`JWT cookie validation failed: User ${payload.sub} not found.`);
       throw new UnauthorizedException('Identifiants invalides');
     }
     return user;

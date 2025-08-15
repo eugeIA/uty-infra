@@ -3,7 +3,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 // import { UsersService } from 'src/users/users.service';
 import { JwtModule } from '@nestjs/jwt';
-import { RefreshJwtStrategy } from './strategies/jwt-refresh.strategy';
+import { RefreshJwtStrategy } from './strategies/web-jwt-refresh.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
 import { GoogleStrategy } from './strategies/google.strategy';

@@ -1,11 +1,13 @@
 /* eslint-disable prettier/prettier */
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/users.schema';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {}
 
   async findOne(phone: string): Promise<any> {
@@ -17,6 +19,7 @@ export class UsersService {
   }
 
   async register(phone: string, username: string): Promise<any> {
+    this.logger.log(`Creating new user via registration: ${username} - ${phone}`);
     const newUser = new this.userModel({ verified_phone: phone, username });
     return newUser.save();
   }
@@ -31,6 +34,7 @@ export class UsersService {
   }
 
   async createOAuthUser(profile: { provider: any; email: any; image: any; name: string, googleId: any }): Promise<UserDocument> {
+    this.logger.log(`Creating new user via OAuth (${profile.provider}): ${profile.name}`);
     const newUser = new this.userModel({
       username: profile.name,
       email: profile.email,
@@ -43,13 +47,16 @@ export class UsersService {
 
   async updateRefreshToken(userId: string, refreshToken: string | null): Promise<void> {
     if (refreshToken) {
+      this.logger.debug(`Updating refresh token for user ${userId}`);
       await this.userModel.findByIdAndUpdate(userId, { refreshToken });
     } else {
+      this.logger.log(`Clearing refresh token for user ${userId}`);
       await this.userModel.findByIdAndUpdate(userId, { $unset: { refreshToken: 1 } });
     }
   }
 
   async updateFcmToken(userId: string, fcmToken: string): Promise<any> {
+    this.logger.log(`Updating FCM token for user ${userId}`);
     return this.userModel.findByIdAndUpdate(
       userId,
       { fcmToken },
