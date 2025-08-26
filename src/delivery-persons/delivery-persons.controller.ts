@@ -23,7 +23,7 @@ export class DeliveryPersonsController {
   constructor(private readonly deliveryPersonsService: DeliveryPersonsService) {}
 
   @Patch('deliveries/:deliveryId/status')
-  @Roles(Role.DeliveryPerson)
+  // @Roles(Role.DeliveryPerson)
   updateDeliveryStatus(
     @GetUser() deliveryPerson: UserDocument,
     @Param('deliveryId') deliveryId: string,
@@ -37,13 +37,13 @@ export class DeliveryPersonsController {
   }
 
   @Get('location')
-  @Roles(Role.DeliveryPerson)
+  // @Roles(Role.DeliveryPerson)
   getDeliveryPersonLocation(@GetUser() deliveryPerson: UserDocument) {
     return this.deliveryPersonsService.getDeliveryPersonLocation(deliveryPerson.id);
   }
 
   @Patch('location')
-  @Roles(Role.DeliveryPerson)
+  // @Roles(Role.DeliveryPerson)
   updateDeliveryPersonLocation(
     @GetUser() deliveryPerson: UserDocument,
     @Body() locationDto: UpdateLocationDto,

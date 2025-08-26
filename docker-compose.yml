@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: uty-api
+    ports:
+      - "3000:3000" # Mappe le port 3000 de votre machine au port 3000 du conteneur
+    env_file:
+      - .env      # Charge les variables d'environnement depuis le fichier .env

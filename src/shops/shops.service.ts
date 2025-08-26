@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -16,6 +17,8 @@ import { UserDocument } from 'src/users/schemas/users.schema';
 
 @Injectable()
 export class ShopsService {
+  private readonly logger = new Logger(ShopsService.name);
+
   constructor(
     @InjectModel(Shop.name) private shopModel: Model<ShopDocument>,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
@@ -24,8 +27,9 @@ export class ShopsService {
   private readonly SHOPS_ALL_KEY = 'shops:all';
   private readonly SHOP_KEY_PREFIX = 'shop:';
 
+  private readonly userPopulationFields = 'username verified_phone';
   private async _invalidateShopsCache() {
-    console.log('Invalidating shops cache...');
+    this.logger.log('Invalidating shops cache...');
     await this.cacheManager.del(this.SHOPS_ALL_KEY);
   }
 
@@ -42,12 +46,15 @@ export class ShopsService {
   async findAll(): Promise<Shop[]> {
     const cachedData = await this.cacheManager.get<Shop[]>(this.SHOPS_ALL_KEY);
     if (cachedData) {
-      console.log('Serving shops from CACHE');
+      this.logger.log('Serving shops from CACHE');
       return cachedData;
     }
 
-    console.log('Serving shops from DB');
-    const shops = await this.shopModel.find().select('-user').exec();
+    this.logger.log('Serving shops from DB');
+
+    const shops = await this.shopModel
+      .find()
+      .populate('user', this.userPopulationFields).exec();
     await this.cacheManager.set(this.SHOPS_ALL_KEY, shops);
     return shops;
   }
@@ -56,12 +63,15 @@ export class ShopsService {
     const cacheKey = `${this.SHOP_KEY_PREFIX}${id}`;
     const cachedData = await this.cacheManager.get<Shop>(cacheKey);
     if (cachedData) {
-      console.log(`Serving shop ${id} from CACHE`);
+      this.logger.log(`Serving shop ${id} from CACHE`)
       return cachedData;
     }
 
-    console.log(`Serving shop ${id} from DB`);
-    const shop = await this.shopModel.findById(id).exec();
+    this.logger.log(`Serving shop ${id} from DB`);
+    const shop = await this.shopModel
+      .findById(id)
+      .populate('user', this.userPopulationFields)
+      .exec();
     if (!shop) {
       throw new NotFoundException(`Shop with ID ${id} not found`);
     }
@@ -72,13 +82,16 @@ export class ShopsService {
 
   async findShopByUserId(userId: string): Promise<any> {
     try {
-      const shop = await this.shopModel.findOne({ user: userId }).populate('user').exec();
+      const shop = await this.shopModel
+        .findOne({ user: userId })
+        .populate('user').exec();
       if (!shop) {
         throw new NotFoundException(`Shop not found for user ID ${userId}`);
       }
       return shop;
     } catch (error) {
-      console.error(`Error finding shop for user ID ${userId}:`, error);
+      this.logger.warn(`Error finding shop for user ID ${userId}: ${error}`)
+      // console.error();
       throw error;
     }
   }

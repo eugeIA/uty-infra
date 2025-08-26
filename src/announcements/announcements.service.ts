@@ -17,6 +17,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter'; // Corrected import
 @Injectable()
 export class AnnouncementsService {
   private readonly logger = new Logger(AnnouncementsService.name)
+  private readonly userPopulationFields = 'username verified_phone';
   constructor(
     @InjectModel(Announcement.name)
     private announcementModel: Model<AnnouncementDocument>,
@@ -78,6 +79,7 @@ export class AnnouncementsService {
   ): Promise<any> {
     const imageUrls: string[] = [];
     if (files && files.length > 0) {
+      console.log('product images:', files)
       // Uploader les images sur S3 en parallèle pour de meilleures performances
       const uploadPromises = files.map((file) =>
         this.s3Service.uploadFile(file),
@@ -95,8 +97,11 @@ export class AnnouncementsService {
 
       const createdAnnouncement = new this.announcementModel(announcementData);
       const saved: any = await createdAnnouncement.save();
-      const populatedAnnouncement = await saved.populate(['user', 'category', 'subcategory', 'brand', 'type', 'shop']);
-      
+      const populatedAnnouncement = await saved.populate([
+        { path: 'user', select: this.userPopulationFields },
+        'category', 'subcategory', 'brand', 'type', 'shop'
+      ]);
+
       if (populatedAnnouncement.user) {
         this.notificationsService.sendPushNotification(
           populatedAnnouncement.user._id.toString(),
@@ -147,12 +152,10 @@ export class AnnouncementsService {
     this.logger.debug('Serving announcements from DB');
     const announcements = await this.announcementModel
       .find()
-      .populate('user')
-      .populate('category')
-      .populate('subcategory')
-      .populate('brand')
-      .populate('type')
-      .populate('shop')
+      .populate([
+        { path: 'user', select: this.userPopulationFields },
+        'category', 'subcategory', 'brand', 'type', 'shop', 'currency'
+      ])
       .exec();
     
     await this.cacheManager.set(this.ANNOUNCEMENTS_ALL_KEY, announcements);
@@ -171,13 +174,10 @@ export class AnnouncementsService {
     // Incrémente atomiquement le compteur de vues et récupère le document mis à jour
     const announcement = await this.announcementModel
       .findByIdAndUpdate({_id: id}, { $inc: { views: 1 } }, { new: true })
-      .populate('user')
-      .populate('category')
-      .populate('subcategory')
-      .populate('brand')
-      .populate('type')
-      .populate('shop')
-      .populate('comments')
+      .populate([
+        { path: 'user', select: this.userPopulationFields },
+        'category', 'subcategory', 'brand', 'type', 'shop', 'comments'
+      ])
       .exec();
 
     if (!announcement) {
@@ -205,12 +205,10 @@ export class AnnouncementsService {
     this.logger.debug(`Serving announcements for user ${userId.toString()} from DB`);
     const announcements = await this.announcementModel
       .find({ user: userId })
-      .populate('user')
-      .populate('category')
-      .populate('subcategory')
-      .populate('brand')
-      .populate('type')
-      .populate('shop')
+      .populate([
+        { path: 'user', select: this.userPopulationFields },
+        'category', 'subcategory', 'brand', 'type', 'shop'
+      ])
       .exec();
 
     await this.cacheManager.set(cacheKey, announcements);
@@ -272,12 +270,10 @@ export class AnnouncementsService {
       // 5. Mettre à jour l'annonce dans la base de données
       const updatedAnnouncement: any = await this.announcementModel
         .findByIdAndUpdate(id, announcementData, { new: true }) // Utiliser announcementData
-          .populate('user')
-          .populate('category')
-          .populate('subcategory')
-          .populate('brand')
-          .populate('type')
-          .populate('shop')
+          .populate([
+            { path: 'user', select: this.userPopulationFields },
+            'category', 'subcategory', 'brand', 'type', 'shop'
+          ])
           .exec();
 
     if (!updatedAnnouncement) {
@@ -348,12 +344,10 @@ export class AnnouncementsService {
 
     const updatedAnnouncement: any = await this.announcementModel
       .findByIdAndUpdate(id, updateOperation, { new: true })
-      .populate('user')
-      .populate('category')
-      .populate('subcategory')
-      .populate('brand')
-      .populate('type')
-      .populate('shop')
+      .populate([
+        { path: 'user', select: this.userPopulationFields },
+        'category', 'subcategory', 'brand', 'type', 'shop'
+      ])
       .exec();
 
     // Invalider tous les caches associés

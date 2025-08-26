@@ -28,6 +28,7 @@ import { FirebaseModule } from './firebase/firebase.module';
 import {CacheModule} from './cache/cache.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { WebhooksModule } from './webhooks/webhooks.module';
+// import { AssetsModule } from './assets/assets.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     AwsModule,
     FirebaseModule,
     WebhooksModule,
+    // AssetsModule,
   ],
 })
 export class AppModule {}

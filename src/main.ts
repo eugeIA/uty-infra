@@ -2,13 +2,19 @@
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.useStaticAssets(join(__dirname, '..', 'assets'), {
+    prefix: '/static/', // tous les fichiers seront accessibles via /static/...
+  });
 
   const config = new DocumentBuilder()
     .setTitle('uty api')
-    .setDescription("uty's APIS documentation")
+    .setDescription("uty APIS documentation")
     .setVersion('1.0')
     .addTag('uties')
     .build();

@@ -31,15 +31,15 @@ export class ShopsController {
     return this.shopsService.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.shopsService.findOne(id);
-  }
-
   @UseGuards(JwtAuthGuard)
   @Get('mine')
   findUserShop(@GetUser() user: UserDocument) {
     return this.shopsService.findShopByUserId(user.id);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.shopsService.findOne(id);
   }
 
   @UseGuards(JwtAuthGuard)
