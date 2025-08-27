@@ -79,7 +79,7 @@ export class AnnouncementsService {
   ): Promise<any> {
     const imageUrls: string[] = [];
     if (files && files.length > 0) {
-      console.log('product images:', files)
+      // console.log('product images:', files)
       // Uploader les images sur S3 en parallèle pour de meilleures performances
       const uploadPromises = files.map((file) =>
         this.s3Service.uploadFile(file),
@@ -173,10 +173,10 @@ export class AnnouncementsService {
     this.logger.debug(`Serving announcement ${id} from DB and incrementing view count`);
     // Incrémente atomiquement le compteur de vues et récupère le document mis à jour
     const announcement = await this.announcementModel
-      .findByIdAndUpdate({_id: id}, { $inc: { views: 1 } }, { new: true })
+      .findOne({_id: id})
       .populate([
-        { path: 'user', select: this.userPopulationFields },
-        'category', 'subcategory', 'brand', 'type', 'shop', 'comments'
+        'user',
+        'category', 'subcategory', 'brand', 'type', 'shop'
       ])
       .exec();
 
