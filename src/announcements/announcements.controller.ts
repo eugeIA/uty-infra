@@ -56,9 +56,10 @@ export class AnnouncementsController {
   update(
     @GetUser() user: UserDocument,
     @Param('id') id: string,
-    @Body() updateAnnouncementDto: UpdateAnnouncementDto,
+    @Body() updateAnnouncementDto: any,
     @UploadedFiles() files: Array<Express.Multer.File>,
   ) {
+    console.log('req body:', files, updateAnnouncementDto, user)
     return this.announcementsService.update(id, updateAnnouncementDto, files, user);
   }
 

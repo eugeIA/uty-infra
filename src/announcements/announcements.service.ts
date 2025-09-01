@@ -45,11 +45,8 @@ export class AnnouncementsService {
    * This includes the general list, the specific announcement, and the user's list.
    * @param announcement - The announcement document, must contain _id and user fields.
    */
-  private async _clearRelatedCaches(announcement: {
-    _id: { toString: () => string };
-    user?: { _id?: any; toString?: () => string } | any;
-  }) {
-    const announcementId = announcement._id.toString();
+  private async _clearRelatedCaches(announcement: any) {
+    const announcementId = announcement?._id?.toString();
     // Handles both populated user object and user ID string
     const userId = announcement.user?._id?.toString() || announcement.user?.toString();
 
@@ -98,8 +95,8 @@ export class AnnouncementsService {
       const createdAnnouncement = new this.announcementModel(announcementData);
       const saved: any = await createdAnnouncement.save();
       const populatedAnnouncement = await saved.populate([
-        { path: 'user', select: this.userPopulationFields },
-        'category', 'subcategory', 'brand', 'type', 'shop'
+        'user',
+        'category', 'subcategory', 'currency', 'shop'
       ]);
 
       if (populatedAnnouncement.user) {
@@ -154,7 +151,7 @@ export class AnnouncementsService {
       .find()
       .populate([
         { path: 'user', select: this.userPopulationFields },
-        'category', 'subcategory', 'brand', 'type', 'shop', 'currency'
+        'category', 'subcategory', 'shop', 'currency'
       ])
       .exec();
     
@@ -176,7 +173,7 @@ export class AnnouncementsService {
       .findOne({_id: id})
       .populate([
         'user',
-        'category', 'subcategory', 'brand', 'type', 'shop'
+        'category', 'subcategory', 'shop', 'currency'
       ])
       .exec();
 
@@ -206,8 +203,8 @@ export class AnnouncementsService {
     const announcements = await this.announcementModel
       .find({ user: userId })
       .populate([
-        { path: 'user', select: this.userPopulationFields },
-        'category', 'subcategory', 'brand', 'type', 'shop'
+        'user',
+        'category', 'subcategory', 'shop', 'currency'
       ])
       .exec();
 
@@ -217,22 +214,22 @@ export class AnnouncementsService {
 
   async update(
     id: string,
-    updateAnnouncementDto: UpdateAnnouncementDto,
+    updateAnnouncementDto: any,
     files?: Array<Express.Multer.File>,
     user?: any,
   ): Promise<any> {
-    // 1. Récupérer l'annonce existante pour obtenir l'ancienne liste d'images
+    // 1. Récupérer l'annonce existante pour obtenir la liste d'images actuelle
     const existingAnnouncement = await this.announcementModel.findById(id).lean();
     if (!existingAnnouncement) {
       throw new NotFoundException(`Announcement with ID ${id} not found`);
     }
 
-    // 2. Identifier les images à supprimer (celles qui sont dans l'ancienne liste mais pas dans la nouvelle)
-    const oldImages = existingAnnouncement.images || [];
-    const newImages = updateAnnouncementDto.images || [];
-    const imagesToDelete = oldImages.filter((img) => !newImages.includes(img));
+    const oldImages: string[] = existingAnnouncement.images || [];
+    let keptImages: string[] = [...oldImages];
 
-    // 3. Supprimer ces images de S3
+    // 2. Gérer la suppression des images spécifiées dans imagesToDelete
+    const imagesToDelete = JSON.parse(updateAnnouncementDto.imagesToDelete) || [];
+    // console.log("images to delete:", typeof imagesToDelete)
     if (imagesToDelete.length > 0) {
       this.logger.log(`Deleting ${imagesToDelete.length} old images from S3...`);
       const deletePromises = imagesToDelete.map((imageUrl) => {
@@ -245,63 +242,76 @@ export class AnnouncementsService {
             `Invalid S3 URL or deletion failed: ${imageUrl}`,
             error.stack,
           );
-          return Promise.resolve(); // Ne pas bloquer la mise à jour de l'annonce
+          return Promise.resolve(); // Ne pas bloquer la mise à jour
         }
       });
       await Promise.all(deletePromises);
+
+      // Mettre à jour la liste des images à conserver
+      const imagesToDeleteSet = new Set(imagesToDelete);
+      keptImages = oldImages.filter((img) => !imagesToDeleteSet.has(img));
     }
 
-     // 4. Gérer le téléchargement des nouvelles images
-     const imageUrls: string[] = updateAnnouncementDto.images || []; // Conserver les images existantes
-     if (files && files.length > 0) {
-       const uploadPromises = files.map((file) =>
-         this.s3Service.uploadFile(file),
-       );
-       const uploadResults = await Promise.all(uploadPromises);
-       imageUrls.push(...uploadResults.map((result) => result.url));
-     }
+    // 3. Gérer le téléchargement des nouvelles images
+    const newUploadedUrls: string[] = [];
+    if (files && files.length > 0) {
+      const uploadPromises = files.map((file) =>
+        this.s3Service.uploadFile(file),
+      );
+      const uploadResults = await Promise.all(uploadPromises);
+      newUploadedUrls.push(...uploadResults.map((result) => result.url));
+    }
+
+    // 4. Préparer les données pour la mise à jour en base de données
+    const finalImageUrls = [...keptImages, ...newUploadedUrls];
+
+    // On exclut les propriétés `images` et `imagesToDelete` du DTO
+    // pour les remplacer par notre liste d'images finale.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { images, imagesToDelete: _imagesToDelete, ...dto } = updateAnnouncementDto;
 
     const announcementData = {
-      ...updateAnnouncementDto,
-      images: imageUrls,
+      ...dto,
+      images: finalImageUrls,
     };
 
     try {
       // 5. Mettre à jour l'annonce dans la base de données
       const updatedAnnouncement: any = await this.announcementModel
-        .findByIdAndUpdate(id, announcementData, { new: true }) // Utiliser announcementData
-          .populate([
-            { path: 'user', select: this.userPopulationFields },
-            'category', 'subcategory', 'brand', 'type', 'shop'
-          ])
-          .exec();
+        .findByIdAndUpdate(id, announcementData, { new: true })
+        .populate([
+          'user',
+          'category', 'subcategory', 'shop', 'currency'
+        ])
+        .exec();
 
-    if (!updatedAnnouncement) {
-      // Ce cas ne devrait théoriquement pas être atteint si findById a fonctionné, mais c'est une bonne sécurité.
-      throw new NotFoundException(`Announcement with ID ${id} not found`);
+      if (!updatedAnnouncement) {
+        throw new NotFoundException(`Announcement with ID ${id} not found`);
+      }
+
+      console.log('updated announcement:', updatedAnnouncement)
+
+      await this._clearRelatedCaches(updatedAnnouncement);
+      return updatedAnnouncement;
+    } catch (error) {
+      // Rollback : en cas d'échec, on supprime uniquement les nouvelles images qui viennent d'être uploadées
+      if (newUploadedUrls.length > 0) {
+        this.logger.error('Announcement update failed, rolling back S3 uploads of new images...');
+        const deletePromises = newUploadedUrls.map((imageUrl) => {
+          try {
+            const url = new URL(imageUrl);
+            const key = url.pathname.substring(1);
+            return this.s3Service.deleteFile(key);
+          } catch (e) {
+            this.logger.error(`Failed to parse S3 URL for deletion: ${imageUrl}`, e.stack);
+            return Promise.resolve();
+          }
+        });
+        await Promise.all(deletePromises).catch(e => this.logger.error('Error during S3 rollback:', e.stack));
+      }
+      throw error;
     }
-
-    await this._clearRelatedCaches(updatedAnnouncement);
-    return updatedAnnouncement;
-   } catch (error) {
-     // Rollback si la mise à jour échoue après l'upload
-     if (files && files.length > 0) {
-       this.logger.error('Announcement update failed, rolling back S3 uploads...');
-       const deletePromises = imageUrls.map((imageUrl) => {
-         try {
-           const url = new URL(imageUrl);
-           const key = url.pathname.substring(1);
-           return this.s3Service.deleteFile(key);
-         } catch (e) {
-           this.logger.error(`Failed to parse S3 URL for deletion: ${imageUrl}`, e.stack);
-           return Promise.resolve();
-         }
-       });
-       await Promise.all(deletePromises).catch(e => this.logger.error('Error during S3 rollback:', e.stack));
-     }
-     throw error;
-   }
- }
+  }
 
   async remove(id: string): Promise<any> {
     const deletedAnnouncement: any = await this.announcementModel
@@ -346,7 +356,7 @@ export class AnnouncementsService {
       .findByIdAndUpdate(id, updateOperation, { new: true })
       .populate([
         { path: 'user', select: this.userPopulationFields },
-        'category', 'subcategory', 'brand', 'type', 'shop'
+        'category', 'subcategory', 'shop', 'currency'
       ])
       .exec();
 

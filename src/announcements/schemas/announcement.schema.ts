@@ -98,7 +98,7 @@ export class Announcement {
 
     // service
     @Prop()
-    availability?:boolean;
+    availability?:string;
     @Prop()
     service_area?: string;
     @Prop()
