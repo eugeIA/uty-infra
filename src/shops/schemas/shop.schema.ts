@@ -18,9 +18,12 @@ export class Shop {
   
     @Prop()
     logo?: string;
+
+    @Prop()
+    ownerIdCard?: string;
   
     @Prop()
-    pricing?: string;
+    subscription?: string;
   
     @Prop({ type: [Number] }) // Tableau de notes (ratings)
     ratings?: number[];

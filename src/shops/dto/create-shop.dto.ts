@@ -13,6 +13,24 @@ export class CreateShopDto {
   @IsString()
   name: string;
 
+  @IsNotEmpty()
+  logo: any;
+
+  @IsNotEmpty()
+  ownerIdCard: any
+
+  @IsOptional()
+  subscription: any
+
+  @IsOptional()
+  nif: any
+
+  @IsOptional()
+  rccm: any
+
+  @IsOptional()
+  idnat: any
+
   @IsOptional()
   @IsString()
   description?: string;
@@ -31,4 +49,8 @@ export class CreateShopDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isCorporate?: boolean;
 }

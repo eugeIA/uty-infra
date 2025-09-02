@@ -8,6 +8,8 @@ import {
   UseGuards,
   Param,
   Delete,
+  UseInterceptors,
+  UploadedFiles,
 } from '@nestjs/common';
 import { ShopsService } from './shops.service';
 import { CreateShopDto } from './dto/create-shop.dto';
@@ -15,6 +17,8 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UpdateShopDto } from './dto/update-shop.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorator';
 import { UserDocument } from 'src/users/schemas/users.schema';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { Express } from 'express';
 
 @Controller('shops')
 export class ShopsController {
@@ -22,8 +26,20 @@ export class ShopsController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  create(@GetUser() user: UserDocument, @Body() createShopDto: CreateShopDto) {
-    return this.shopsService.create(createShopDto, user);
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'ownerIdCard', maxCount: 1 },
+    ]),
+  )
+  create(
+    @GetUser() user: UserDocument,
+    @Body() createShopDto: CreateShopDto,
+    @UploadedFiles()
+    files: { logo?: Express.Multer.File[]; ownerIdCard?: Express.Multer.File[] },
+  ) {
+    console.log("files:", files)
+    return this.shopsService.create(createShopDto, user, files);
   }
 
   @Get()
@@ -33,8 +49,8 @@ export class ShopsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('mine')
-  findUserShop(@GetUser() user: UserDocument) {
-    return this.shopsService.findShopByUserId(user.id);
+  findUserShop(@GetUser() user: any) {
+    return this.shopsService.findShopByUserId(user._id);
   }
 
   @Get(':id')
@@ -44,12 +60,20 @@ export class ShopsController {
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'ownerIdCard', maxCount: 1 },
+    ]),
+  )
   update(
     @GetUser() user: UserDocument,
     @Param('id') id: string,
     @Body() updateShopDto: UpdateShopDto,
+    @UploadedFiles()
+    files: { logo?: Express.Multer.File[]; ownerIdCard?: Express.Multer.File[] },
   ) {
-    return this.shopsService.update(id, updateShopDto, user);
+    return this.shopsService.update(id, updateShopDto, user, files);
   }
 
   @UseGuards(JwtAuthGuard)
