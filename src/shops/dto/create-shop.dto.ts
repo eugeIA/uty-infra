@@ -10,6 +10,9 @@ import { Geo } from '../../common/geo/schemas/geo.schema';
 
 export class CreateShopDto {
   @IsNotEmpty()
+  user: any
+
+  @IsNotEmpty()
   @IsString()
   name: string;
 
