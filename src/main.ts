@@ -27,6 +27,6 @@ async function bootstrap() {
     credentials: true,
   });
 
-  await app.listen(process.env.PORT ?? 5200);
+  await app.listen(process.env.PORT ?? 5200, "0.0.0.0");
 }
 bootstrap();

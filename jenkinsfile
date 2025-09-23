@@ -1,0 +1,45 @@
+pipeline {
+    agent any
+
+    environment {
+        APP_NAME = "uty-api"
+        APP_REPLICAS = "3"
+        APP_ROOT = "./src"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build & Test') {
+            steps {
+                sh '''
+                  cd app
+                  npm install
+                  npm run build
+                  npm test
+                '''
+            }
+        }
+
+        stage('Terraform Init & Apply') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform init'
+                    sh "terraform apply -auto-approve -var=app_name=${APP_NAME} -var=app_replicas=${APP_REPLICAS} -var=app_root=${APP_ROOT}"
+                }
+            }
+        }
+
+        stage('Ansible Deploy') {
+            steps {
+                dir('ansible') {
+                    sh "ansible-playbook -i inventory.ini playbook.yml --extra-vars app_name=${APP_NAME} app_replicas=${APP_REPLICAS} app_root=${APP_ROOT}"
+                }
+            }
+        }
+    }
+}

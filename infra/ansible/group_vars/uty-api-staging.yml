@@ -1,0 +1,5 @@
+app_dir: "/home/ubuntu/uty-api"  # chemin Windows exemple
+domain_name: ""
+node_version: "20"
+git_repo: "https://github.com/GroupeBH/uty-api.git"
+branch: "master"

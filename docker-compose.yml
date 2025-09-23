@@ -5,6 +5,23 @@ services:
     build: .
     container_name: uty-api
     ports:
-      - "3000:3000" # Mappe le port 3000 de votre machine au port 3000 du conteneur
+      - "5000:5000"
+    network_mode: host
     env_file:
-      - .env      # Charge les variables d'environnement depuis le fichier .env
+      - .env
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins_pipeline
+    user: root
+    ports:
+      - "8080:8080"   # Interface Jenkins
+      - "50000:50000" # Agent Jenkins
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      # ⚡ Montre ton projet dans /repo
+      - /c/Users/eugene/projects/uty-api:/repo
+
+volumes:
+  jenkins_home:

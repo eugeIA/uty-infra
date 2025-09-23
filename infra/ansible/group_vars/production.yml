@@ -1,0 +1,5 @@
+app_dir: "C:/Users/eugene/projects/uty-api"   # chemin Windows exemple
+domain_name: "staging.mondomaine.com"
+node_version: "20.x"
+git_repo: "https://github.com/GroupeBH/uty-api.git"
+branch: "master"

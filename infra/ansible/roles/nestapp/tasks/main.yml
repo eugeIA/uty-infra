@@ -1,0 +1,44 @@
+- name: Install Node.js and PM2
+  include_tasks: install_node_pm2.yml
+
+# - name: Synchronize local project to remote
+#   ansible.posix.synchronize:
+#     src: "{{ local_project_path }}/"
+#     dest: "{{ app_dir }}"
+#     delete: yes
+#     rsync_opts:
+#       - "--exclude=node_modules"
+#       - "--exclude=.git"
+#   delegate_to: localhost
+
+- name: Synchronize local project to remote
+  synchronize:
+    src: "/home/eugene/projects/uty-api/"
+    dest: "{{ app_dir }}"
+    delete: yes
+
+
+# - name: Clone the Nest.js repository
+#   git:
+#     repo: "{{ git_repo }}"
+#     dest: "{{ app_dir }}"
+#     version: "{{ branch }}"
+#     update: yes
+#     depth: 1 
+
+- name: Install npm dependencies
+  npm:
+    path: "{{ app_dir }}"
+    production: yes
+
+- name: Build Nest.js app
+  command: npm run build
+  args:
+    chdir: "{{ app_dir }}"
+
+- name: Start app with PM2
+  shell: |
+    pm2 start {{ app_dir }}/dist/main.js --name nestapp --watch
+    pm2 save
+  args:
+    executable: /bin/bash  # pour Linux

@@ -1,0 +1,10 @@
+
+- hosts: uty-api-staging
+  become: true
+  roles:
+    - nestapp
+
+- hosts: uty-api-production
+  become: true
+  roles:
+    - nestapp

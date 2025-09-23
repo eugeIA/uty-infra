@@ -3,6 +3,13 @@
 /node_modules
 /build
 
+*.box
+*.img
+*.vdi
+*.vdmk
+*.ova
+*.ovi
+
 # terraform
 **/.terraform/*
 *.tfstate

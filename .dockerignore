@@ -4,3 +4,12 @@ node_modules
 dist
 npm-debug.log
 .vscode
+.box
+.img
+.vdi
+.vdmk
+.ova
+.ovi
+**/terraform/
+**/ansible/
+**/infra/

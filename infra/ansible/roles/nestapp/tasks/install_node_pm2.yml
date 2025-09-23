@@ -1,0 +1,66 @@
+# Assurer que node_version est bien définie
+- name: Debug critical variables
+  debug:
+    var: git_repo
+
+- name: Debug node_version
+  debug:
+    var: node_version
+
+- name: Ensure node_version is defined
+  set_fact:
+    node_version: "{{ node_version | default('20') }}"
+
+- name: Ensure git_repo is defined
+  set_fact:
+    git_repo: "{{ git_repo | default('https://github.com/GroupeBH/uty-api.git') }}"
+
+- name: Ensure branch is defined
+  set_fact:
+    branch: "{{ branch | default('master') }}"
+
+- name: Ensure app_dir is defined
+  set_fact:
+    app_dir: "{{ app_dir | default('/home/ubuntu/uty-api') }}"
+
+# Normaliser (supprimer le .x si présent)
+- name: Normalize Node version
+  set_fact:
+    node_version_normalized: "{{ node_version | regex_replace('\\.x$', '') }}"
+
+- name: Ensure rsync is installed
+  apt:
+    name: rsync
+    state: present
+  become: true
+
+# Ajouter la clé NodeSource
+- name: Add NodeSource APT key
+  apt_key:
+    url: "https://deb.nodesource.com/gpgkey/nodesource.gpg.key"
+    state: present
+
+# Ajouter le repository NodeSource
+- name: Add NodeSource repository
+  apt_repository:
+    repo: "deb https://deb.nodesource.com/node_{{ node_version_normalized }}.x {{ ansible_distribution_release }} main"
+    state: present
+    filename: nodesource
+
+# Mettre à jour le cache APT
+- name: Update APT cache
+  apt:
+    update_cache: yes
+
+# Installer Node.js
+- name: Install Node.js
+  apt:
+    name: nodejs
+    state: present
+
+# Installer PM2 globalement
+- name: Install PM2 globally
+  npm:
+    name: pm2
+    global: yes
+    state: present
